@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Snowflake.Geometry/Snowflake.Geometry.csproj" />
+    <Project Path="src/SnowflakeStudio/SnowflakeStudio.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Snowflake.Geometry.Tests/Snowflake.Geometry.Tests.csproj" />
+  </Folder>
+</Solution>

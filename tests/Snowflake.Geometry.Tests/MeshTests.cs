@@ -1,0 +1,214 @@
+using System.Globalization;
+using System.Text;
+using Snowflake.Geometry;
+
+namespace Snowflake.Geometry.Tests;
+
+public class MeshTests
+{
+    [Fact]
+    public void Square_prism_is_a_closed_solid_of_the_right_volume()
+    {
+        var square = new Polygon(
+        [
+            new Vec2(-5, -5),
+            new Vec2(5, -5),
+            new Vec2(5, 5),
+            new Vec2(-5, 5),
+        ]);
+
+        var mesh = PrismExtruder.Extrude([square], radius: 1, thickness: 2);
+
+        Assert.True(MeshValidation.IsWatertight(mesh, out int open), $"Open edges: {open}");
+        Assert.InRange(MeshValidation.SignedVolume(mesh), 199.9, 200.1);
+        Assert.Equal(0, mesh.Vertices.Min(vertex => vertex.Z));
+        Assert.Equal(2, mesh.Vertices.Max(vertex => vertex.Z));
+    }
+
+    [Fact]
+    public void Picture_frame_keeps_its_hole()
+    {
+        Polygon[] frame =
+        [
+            new([new Vec2(-5, -5), new Vec2(5, -5), new Vec2(5, -3), new Vec2(-5, -3)]),
+            new([new Vec2(-5, 3), new Vec2(5, 3), new Vec2(5, 5), new Vec2(-5, 5)]),
+            new([new Vec2(-5, -3), new Vec2(-3, -3), new Vec2(-3, 3), new Vec2(-5, 3)]),
+            new([new Vec2(3, -3), new Vec2(5, -3), new Vec2(5, 3), new Vec2(3, 3)]),
+        ];
+
+        var mesh = PrismExtruder.Extrude(frame, radius: 1, thickness: 2);
+
+        Assert.True(MeshValidation.IsWatertight(mesh, out int open), $"Open edges: {open}");
+        // 10×10 outer square minus a 6×6 hole, extruded 2 mm.
+        Assert.InRange(MeshValidation.SignedVolume(mesh), 127.5, 128.5);
+    }
+
+    [Fact]
+    public void Default_stems_are_wide_enough_for_a_typical_nozzle()
+    {
+        double feature = SnowflakeBuilder.ApproximateThinnestFeatureMm(SnowflakeSettings.CreateDefault());
+        Assert.True(feature >= 0.6, $"Narrowest stem was {feature:0.00} mm.");
+    }
+
+    [Fact]
+    public void Default_snowflake_exports_at_the_requested_size()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        var mesh = SnowflakeModel.BuildMesh(settings);
+
+        MeshValidation.EnsurePrintable(mesh, settings.Diameter, settings.Thickness);
+        Assert.InRange(mesh.MaxPlanRadius() * 2, settings.Diameter - 0.02, settings.Diameter + 0.02);
+        Assert.Contains(mesh.Vertices, vertex => vertex.Y > settings.Diameter * 0.49);
+    }
+
+    [Theory]
+    [InlineData(3, 1, 0)]
+    [InlineData(5, 2, 3)]
+    [InlineData(6, 2, 4)]
+    [InlineData(8, 3, 5)]
+    [InlineData(12, 1, 7)]
+    public void Symmetry_levels_and_branch_counts_stay_printable(int symmetry, int levels, int rows)
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Symmetry = symmetry;
+        settings.Levels = levels;
+        settings.BranchRows = rows;
+        settings.Diameter = 120;
+        settings.Thickness = 1.2;
+
+        var mesh = SnowflakeModel.BuildMesh(settings);
+        MeshValidation.EnsurePrintable(mesh, 120, 1.2);
+    }
+
+    [Fact]
+    public void Random_patterns_are_closed_solids()
+    {
+        var random = new Random(1234);
+        for (int i = 0; i < 6; i++)
+        {
+            var settings = SnowflakeSettings.CreateDefault();
+            double diameter = settings.Diameter;
+            double thickness = settings.Thickness;
+            int symmetry = settings.SymmetryCount;
+            settings.RandomizeShape(random);
+
+            Assert.Equal(diameter, settings.Diameter);
+            Assert.Equal(thickness, settings.Thickness);
+            Assert.Equal(symmetry, settings.SymmetryCount);
+
+            var mesh = SnowflakeModel.BuildMesh(settings);
+            MeshValidation.EnsurePrintable(mesh, settings.Diameter, settings.Thickness);
+        }
+    }
+
+    [Fact]
+    public void Pattern_reaches_the_unit_circle_and_is_rotationally_symmetric()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Variation = 0.7;
+        settings.Seed = 99;
+        var polygons = SnowflakeBuilder.Build(settings);
+
+        double maxRadius = polygons.SelectMany(polygon => polygon.Points).Max(point => point.Length);
+        Assert.InRange(maxRadius, 0.999, 1.001);
+        Assert.All(polygons, polygon => Assert.True(polygon.SignedArea() > 0));
+
+        var points = polygons.SelectMany(polygon => polygon.Points).ToArray();
+        double step = Math.PI * 2.0 / settings.SymmetryCount;
+        foreach (var point in points)
+        {
+            double cosine = Math.Cos(step);
+            double sine = Math.Sin(step);
+            var rotated = new Vec2(point.X * cosine - point.Y * sine, point.X * sine + point.Y * cosine);
+            Assert.Contains(points, other => (other - rotated).Length < 1e-6);
+        }
+    }
+
+    [Fact]
+    public void Zero_variation_ignores_the_seed()
+    {
+        var first = SnowflakeSettings.CreateDefault();
+        first.Variation = 0;
+        first.Seed = 1;
+        var second = first.Clone();
+        second.Seed = 999_999;
+
+        Assert.Equal(Signature(SnowflakeBuilder.Build(first)), Signature(SnowflakeBuilder.Build(second)));
+    }
+
+    [Fact]
+    public void Different_seeds_change_the_pattern_when_variation_is_on()
+    {
+        var first = SnowflakeSettings.CreateDefault();
+        first.Variation = 0.8;
+        first.Seed = 1;
+        var second = first.Clone();
+        second.Seed = 2;
+
+        Assert.NotEqual(Signature(SnowflakeBuilder.Build(first)), Signature(SnowflakeBuilder.Build(second)));
+    }
+
+    [Fact]
+    public void Thickness_changes_height_without_changing_the_plan()
+    {
+        var thin = SnowflakeSettings.CreateDefault();
+        thin.Thickness = 1;
+        var thick = thin.Clone();
+        thick.Thickness = 8;
+
+        var thinMesh = SnowflakeModel.BuildMesh(thin);
+        var thickMesh = SnowflakeModel.BuildMesh(thick);
+
+        Assert.Equal(thinMesh.MaxPlanRadius(), thickMesh.MaxPlanRadius(), precision: 6);
+        Assert.Equal(1, thinMesh.Vertices.Max(vertex => vertex.Z), precision: 6);
+        Assert.Equal(8, thickMesh.Vertices.Max(vertex => vertex.Z), precision: 6);
+    }
+
+    [Fact]
+    public void Same_settings_write_the_same_stl_bytes()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        byte[] first = StlWriter.ToBytes(SnowflakeModel.BuildMesh(settings), StlWriter.HeaderFor(settings));
+        byte[] second = StlWriter.ToBytes(SnowflakeModel.BuildMesh(settings), StlWriter.HeaderFor(settings));
+        Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void Stl_is_binary_and_records_the_print_size()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Diameter = 80;
+        settings.Thickness = 3;
+        var mesh = SnowflakeModel.BuildMesh(settings);
+        byte[] bytes = StlWriter.ToBytes(mesh, StlWriter.HeaderFor(settings));
+
+        Assert.Equal(84 + mesh.Triangles.Length * 50, bytes.Length);
+        Assert.Equal((uint)mesh.Triangles.Length, BitConverter.ToUInt32(bytes, 80));
+
+        string header = Encoding.ASCII.GetString(bytes, 0, 80);
+        Assert.StartsWith("SnowflakeStudio", header);
+        Assert.DoesNotContain("solid", header, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("80.00", header, StringComparison.Ordinal);
+        Assert.Contains("3.00", header, StringComparison.Ordinal);
+        Assert.Contains(settings.Seed.ToString(CultureInfo.InvariantCulture), header, StringComparison.Ordinal);
+    }
+
+    private static string Signature(IReadOnlyList<Polygon> polygons)
+    {
+        var builder = new System.Text.StringBuilder();
+        foreach (var polygon in polygons)
+        {
+            foreach (var point in polygon.Points)
+            {
+                builder.Append(point.X.ToString("F5", CultureInfo.InvariantCulture));
+                builder.Append(',');
+                builder.Append(point.Y.ToString("F5", CultureInfo.InvariantCulture));
+                builder.Append(';');
+            }
+
+            builder.Append('|');
+        }
+
+        return builder.ToString();
+    }
+}

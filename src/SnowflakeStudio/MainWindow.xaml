@@ -1,0 +1,228 @@
+﻿<Window x:Class="SnowflakeStudio.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:SnowflakeStudio.Controls"
+        xmlns:views="clr-namespace:SnowflakeStudio.Views"
+        xmlns:geo="clr-namespace:Snowflake.Geometry;assembly=Snowflake.Geometry"
+        Title="Snowflake Studio"
+        Width="1280"
+        Height="860"
+        MinWidth="1040"
+        MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="#071018"
+        FontFamily="Segoe UI"
+        Foreground="#E7F3F9"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        ToolTipService.ShowDuration="30000"
+        ToolTipService.InitialShowDelay="400"
+        PreviewKeyDown="OnWindowKeyDown">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="430"/>
+    </Grid.ColumnDefinitions>
+
+    <views:SnowflakeView x:Name="Viewport" Grid.Column="0"/>
+
+    <Border Grid.Column="1" Background="#0C1822" BorderBrush="#173044" BorderThickness="1,0,0,0">
+      <DockPanel Margin="22,18,18,16">
+        <StackPanel DockPanel.Dock="Top">
+          <TextBlock Text="Snowflake Studio" FontSize="22" FontWeight="SemiBold" Foreground="#F4FBFF"/>
+          <TextBlock Margin="0,6,0,0"
+                     TextWrapping="Wrap"
+                     Foreground="#93AEC0"
+                     FontSize="12.5"
+                     LineHeight="18"
+                     Text="Design a symmetrical snowflake. The preview fills the view. Diameter and thickness are used only when you export."/>
+        </StackPanel>
+
+        <Border DockPanel.Dock="Bottom" BorderBrush="#173044" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,12,0,0">
+          <StackPanel>
+            <TextBlock x:Name="FeatureHint"
+                       TextWrapping="Wrap"
+                       Foreground="#93AEC0"
+                       FontSize="12.5"
+                       LineHeight="18"
+                       Margin="0,0,0,10"/>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+              <Button Content="Randomize"
+                      Style="{StaticResource BaseButton}"
+                      Margin="0,0,6,0"
+                      Click="OnRandomize"
+                      ToolTip="New seed and a new shape. Diameter, thickness, and symmetry stay as they are. Ctrl+R."/>
+              <Button Content="Reset"
+                      Style="{StaticResource BaseButton}"
+                      Margin="6,0,0,0"
+                      Click="OnReset"
+                      ToolTip="Put every control back to its default."/>
+            </UniformGrid>
+            <Button x:Name="ExportButton"
+                    Content="Export STL…"
+                    Style="{StaticResource PrimaryButton}"
+                    Click="OnExport"
+                    ToolTip="Save a binary STL in millimeters, using the diameter and thickness above. Ctrl+E."/>
+            <TextBlock x:Name="StatusText"
+                       Margin="0,10,0,0"
+                       TextWrapping="Wrap"
+                       Foreground="#93AEC0"
+                       FontSize="12"
+                       LineHeight="17"
+                       MinHeight="34"
+                       Text="Ctrl+R randomizes the pattern. Ctrl+E exports an STL."/>
+          </StackPanel>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Background="Transparent"
+                      Padding="0,4,8,0">
+          <StackPanel>
+            <TextBlock Text="EXPORT" Style="{StaticResource SectionLabel}" Margin="0,8,0,8"/>
+            <TextBlock TextWrapping="Wrap"
+                       Foreground="#93AEC0"
+                       FontSize="12"
+                       LineHeight="17"
+                       Margin="0,0,0,8"
+                       Text="Major diameter and thickness are the printed size in millimeters. They are applied to the STL and do not change the preview."/>
+            <controls:SliderField Label="Major diameter"
+                                  Suffix="mm"
+                                  Format="0.0"
+                                  Minimum="{x:Static geo:ParameterRanges.MinDiameter}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxDiameter}"
+                                  Value="{Binding Diameter, Mode=TwoWay}"
+                                  ToolTip="Tip-to-tip size of the exported STL, in millimeters. The preview stays fitted to the window."/>
+            <controls:SliderField Label="Thickness"
+                                  Suffix="mm"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinThickness}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxThickness}"
+                                  Value="{Binding Thickness, Mode=TwoWay}"
+                                  ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
+
+            <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
+            <controls:SliderField Label="Symmetry"
+                                  Format="0"
+                                  Tick="1"
+                                  Minimum="{x:Static geo:ParameterRanges.MinSymmetry}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxSymmetry}"
+                                  Value="{Binding Symmetry, Mode=TwoWay}"
+                                  ToolTip="How many identical arms are rotated around the center. Real snowflakes have 6."/>
+            <controls:SliderField Label="Hub size"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinHub}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxHub}"
+                                  Value="{Binding HubSize, Mode=TwoWay}"
+                                  ToolTip="Size of the center plate, relative to the radius."/>
+            <controls:SliderField Label="Arm width"
+                                  Format="0.000"
+                                  Minimum="{x:Static geo:ParameterRanges.MinArmWidth}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxArmWidth}"
+                                  Value="{Binding ArmWidth, Mode=TwoWay}"
+                                  ToolTip="Width of each main arm, relative to the radius."/>
+            <controls:SliderField Label="Arm taper"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinTaper}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxTaper}"
+                                  Value="{Binding ArmTaper, Mode=TwoWay}"
+                                  ToolTip="How much each arm narrows toward the tip. Higher is sharper."/>
+
+            <TextBlock Text="BRANCHES" Style="{StaticResource SectionLabel}"/>
+            <controls:SliderField x:Name="LevelsField"
+                                  Label="Detail"
+                                  Format="0"
+                                  Tick="1"
+                                  Minimum="{x:Static geo:ParameterRanges.MinLevels}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxLevels}"
+                                  Value="{Binding Levels, Mode=TwoWay}"
+                                  ToolTip="1 draws side branches only. 2 adds twigs on those branches. 3 adds another, finer row."/>
+            <controls:SliderField x:Name="BranchRowsField"
+                                  Label="Branches per side"
+                                  Format="0"
+                                  Tick="1"
+                                  Minimum="{x:Static geo:ParameterRanges.MinBranchRows}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchRows}"
+                                  Value="{Binding BranchRows, Mode=TwoWay}"
+                                  ToolTip="Side branches on each side of an arm. Zero leaves bare arms."/>
+            <controls:SliderField x:Name="BranchLengthField"
+                                  Label="Branch length"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinBranchLength}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchLength}"
+                                  Value="{Binding BranchLength, Mode=TwoWay}"
+                                  ToolTip="How far side branches reach. They are trimmed so they cannot grow past the major diameter."/>
+            <controls:SliderField x:Name="BranchAngleField"
+                                  Label="Branch angle"
+                                  Suffix="°"
+                                  Format="0"
+                                  Tick="1"
+                                  Minimum="{x:Static geo:ParameterRanges.MinBranchAngle}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchAngle}"
+                                  Value="{Binding BranchAngle, Mode=TwoWay}"
+                                  ToolTip="Angle between a branch and the arm it grows from. Ice crystals favor 60°."/>
+            <controls:SliderField x:Name="BranchWidthField"
+                                  Label="Branch width"
+                                  Format="0.000"
+                                  Minimum="{x:Static geo:ParameterRanges.MinBranchWidth}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchWidth}"
+                                  Value="{Binding BranchWidth, Mode=TwoWay}"
+                                  ToolTip="Width of the side branches, relative to the radius."/>
+            <controls:SliderField x:Name="BranchTaperField"
+                                  Label="Branch taper"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinBranchTaper}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchTaper}"
+                                  Value="{Binding BranchTaper, Mode=TwoWay}"
+                                  ToolTip="How much branches narrow toward their tips."/>
+            <controls:SliderField x:Name="ChildScaleField"
+                                  Label="Twig scale"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinChildScale}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxChildScale}"
+                                  Value="{Binding ChildScale, Mode=TwoWay}"
+                                  ToolTip="Length of twigs relative to the branch they grow from. Used when detail is 2 or 3."/>
+
+            <TextBlock Text="PATTERN" Style="{StaticResource SectionLabel}"/>
+            <controls:SliderField Label="Crystals"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinCrystals}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxCrystals}"
+                                  Value="{Binding Crystals, Mode=TwoWay}"
+                                  ToolTip="Hexagonal plates at the center and along the arms. Zero turns them off."/>
+            <controls:SliderField Label="Variation"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinVariation}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxVariation}"
+                                  Value="{Binding Variation, Mode=TwoWay}"
+                                  ToolTip="How far the seed may nudge spacing and length. Zero keeps every arm identical and ignores the seed. Symmetry is preserved either way."/>
+            <Grid Margin="0,4,0,12" MinHeight="28" ToolTip="Same seed and settings always rebuild the same snowflake.">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="136"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="Seed" VerticalAlignment="Center" Foreground="#D5E6F0" FontSize="12.5"/>
+              <TextBox x:Name="SeedBox"
+                       Grid.Column="1"
+                       Margin="8,0"
+                       Style="{StaticResource NumberBox}"
+                       MaxLength="9"
+                       GotKeyboardFocus="OnSeedGotFocus"
+                       LostKeyboardFocus="OnSeedLostFocus"
+                       KeyDown="OnSeedKeyDown"/>
+              <Button Grid.Column="2"
+                      Content="Shuffle"
+                      Style="{StaticResource BaseButton}"
+                      Padding="10,5"
+                      Click="OnShuffleSeed"
+                      ToolTip="Pick a new seed. The pattern changes when variation is above zero."/>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>

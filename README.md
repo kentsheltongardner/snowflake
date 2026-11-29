@@ -1,0 +1,118 @@
+# Snowflake Studio
+
+Snowflake Studio designs a symmetrical snowflake and writes it out as a binary STL you can 3D print. The plan view on the left fills the window with the pattern and updates as you change the shape. Major diameter and thickness are export settings in millimeters. They set the printed size and do not resize the preview. The other controls describe the shape as fractions of the radius, so the exported part scales without a redesign.
+
+The flake is a solid extrusion of the white region in the preview. It lies flat on the build plate: centered on X and Y, with its base on Z = 0.
+
+## Requirements
+
+- Windows 10 or Windows 11
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+
+The app is WPF, so it is Windows-only. Check the SDK with:
+
+```bash
+dotnet --version
+```
+
+You want a `10.x` SDK. No other libraries have to be installed by hand; `dotnet restore` pulls in [LibTessDotNet](https://www.nuget.org/packages/LibTessDotNet) for the mesh.
+
+## Run it
+
+From the repository root:
+
+```bash
+dotnet run --project src/SnowflakeStudio
+```
+
+That restores packages, builds, and opens the window. To build without launching:
+
+```bash
+dotnet build SnowflakeStudio.slnx
+```
+
+Open `SnowflakeStudio.slnx` in Visual Studio, Rider, or VS Code with the C# Dev Kit, and run the **SnowflakeStudio** project, if you would rather use an IDE. The solution uses the XML solution format (`slnx`) that ships with the .NET 10 SDK.
+
+A framework-dependent publish, for a machine that already has the .NET 10 desktop runtime:
+
+```bash
+dotnet publish src/SnowflakeStudio -c Release -o dist
+dist\SnowflakeStudio.exe
+```
+
+## Use the window
+
+The left side is the plan view. The flake is fitted to the pane, so you can see the pattern clearly. Changing major diameter or thickness does not resize it. Those two values are applied only when you export.
+
+The right side is the control panel.
+
+- Drag a slider. The preview updates while the thumb is moving.
+- Type a number in the box beside a slider, then press Enter or click elsewhere to apply it. Escape puts the previous value back. Values are clamped to the slider's range. Use a decimal point (`.`), not a comma.
+- Point at a slider and scroll to nudge it. Hold Shift to take a larger step.
+- **Randomize** picks a new seed and a new shape. Diameter, thickness, and symmetry stay where you set them. Ctrl+R does the same thing.
+- **Shuffle**, next to the seed, changes only the seed. You will see a difference when **Variation** is above zero.
+- **Reset** restores every control, including the seed, to its default.
+- **Export STL…** (Ctrl+E) asks for a file name and writes a binary STL using the diameter and thickness currently on the sliders.
+
+If the window is short, the control list scrolls. Export stays pinned at the bottom.
+
+### What each control does
+
+| Control | Meaning |
+| --- | --- |
+| Major diameter | Export only. Printed tip-to-tip size in millimeters. Side branches stay inside that circle, so they cannot make the part larger. The preview does not resize. |
+| Thickness | Export only. Printed height in millimeters, the Z size of the STL. The preview stays a flat plan view. |
+| Symmetry | How many copies of the arm are rotated around the center. 6 matches a natural snowflake. |
+| Hub size | Center plate, as a fraction of the radius. |
+| Arm width | Width of a main arm, as a fraction of the radius. |
+| Arm taper | How sharply the arm narrows toward the tip. |
+| Detail | 1 is side branches only, 2 adds twigs, 3 adds a finer row of twigs. |
+| Branches per side | How many side branches grow from each side of an arm. 0 leaves bare arms. |
+| Branch length | How far those branches reach before they are trimmed to the major diameter. |
+| Branch angle | Angle between a branch and its parent. 60° is the ice-crystal default. |
+| Branch width | Width of a side branch, as a fraction of the radius. |
+| Branch taper | How sharply a branch narrows toward its tip. |
+| Twig scale | Length of a twig relative to the branch it grows from. Used at detail 2 and 3. |
+| Crystals | Hexagonal plates on the center and along the arms. 0 turns them off. |
+| Variation | How far the seed may nudge spacing and length. 0 makes every arm a clean copy and ignores the seed. |
+| Seed | The random stream for that nudge. The same seed and the same slider values rebuild the same flake. |
+
+The line under the buttons estimates the narrowest stem in millimeters. Tips still taper to a point. Under about 0.6 mm, a 0.4 mm nozzle will struggle. Thickness under 0.8 mm is easy to snap.
+
+Branch controls dim when they would have no effect (no branches, or twigs while detail is 1).
+
+## Export and print
+
+The STL is binary, in millimeters. The 80-byte header records the diameter, thickness, and seed, and it does not start with the word `solid` (that prefix makes some tools misread a binary file as ASCII).
+
+Suggested file names look like `snowflake_80mm_3mm_seed48291.stl`.
+
+In PrusaSlicer, Cura, OrcaSlicer, or Bambu Studio:
+
+1. Import the STL.
+2. Confirm the unit is millimeters. If the slicer assumes inches, the part will look tiny.
+3. Lay it flat if it did not import that way. The flake is modeled in the XY plane.
+4. A brim helps when the arms are thin. The shape does not need support; it is a solid plate, not a hollow shell.
+
+The mesh is a closed solid. `dotnet test` checks that the default flake, the extreme slider combinations, and a set of randomized patterns are watertight and match the requested diameter and thickness.
+
+## How the shape is built
+
+One arm is drawn, mirrored across its spine, then rotated around the center. Variation is applied before that copy, so the flake stays symmetrical even when the seed is busy. Arm tips define the major diameter. After the outline is filled, it is extruded to the thickness you set and scaled so the farthest point in the plane sits on that diameter.
+
+## Project layout
+
+```
+SnowflakeStudio.slnx
+src/Snowflake.Geometry/     Pattern, mesh, and STL writer. No UI.
+src/SnowflakeStudio/        WPF window, sliders, and plan view.
+tests/Snowflake.Geometry.Tests/
+```
+
+## Tests
+
+```bash
+dotnet test
+```
+
+The tests cover closed meshes, the printed diameter and thickness, rotational symmetry, seed stability, and the STL header.
