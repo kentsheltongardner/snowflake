@@ -185,26 +185,46 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Picks a new pattern. Diameter, thickness, and symmetry stay put so a print size
-    /// the user already chose is not thrown away.
+    /// Picks a new pattern. Locked values are left alone. Diameter, thickness, and symmetry
+    /// start locked so a print size and arm count are not thrown away unless the caller opens them.
     /// </summary>
-    public void RandomizeShape(Random? random = null)
+    public void RandomizeShape(Random? random = null, RandomizeOptions? options = null)
     {
         random ??= Random.Shared;
+        options ??= new RandomizeOptions();
         BeginUpdate();
-        Seed = random.Next(0, 1_000_000);
-        HubSize = Lerp(random, 0.07, 0.16);
-        ArmWidth = Lerp(random, 0.034, 0.072);
-        ArmTaper = Lerp(random, 0.6, 0.9);
-        Levels = random.NextDouble() < 0.22 ? 3 : 2;
-        BranchRows = random.Next(3, 7);
-        BranchLength = Lerp(random, 0.3, 0.55);
-        BranchAngle = Lerp(random, 52, 68);
-        BranchWidth = Lerp(random, 0.02, 0.046);
-        BranchTaper = Lerp(random, 0.5, 0.86);
-        ChildScale = Lerp(random, 0.36, 0.6);
-        Crystals = Lerp(random, 0.12, 0.9);
-        Variation = Lerp(random, 0.1, 0.55);
+        if (!options.LockSeed)
+            Seed = random.Next(0, 1_000_000);
+        if (!options.LockDiameter)
+            Diameter = Math.Round(Lerp(random, 40, 160), 1);
+        if (!options.LockThickness)
+            Thickness = Math.Round(Lerp(random, 1.5, 6), 2);
+        if (!options.LockSymmetry)
+            Symmetry = random.NextDouble() < 0.65 ? 6 : random.Next(4, 9);
+        if (!options.LockHubSize)
+            HubSize = Lerp(random, 0.07, 0.16);
+        if (!options.LockArmWidth)
+            ArmWidth = Lerp(random, 0.034, 0.072);
+        if (!options.LockArmTaper)
+            ArmTaper = Lerp(random, 0.6, 0.9);
+        if (!options.LockLevels)
+            Levels = random.NextDouble() < 0.22 ? 3 : 2;
+        if (!options.LockBranchRows)
+            BranchRows = random.Next(3, 7);
+        if (!options.LockBranchLength)
+            BranchLength = Lerp(random, 0.3, 0.55);
+        if (!options.LockBranchAngle)
+            BranchAngle = Lerp(random, 52, 68);
+        if (!options.LockBranchWidth)
+            BranchWidth = Lerp(random, 0.02, 0.046);
+        if (!options.LockBranchTaper)
+            BranchTaper = Lerp(random, 0.5, 0.86);
+        if (!options.LockChildScale)
+            ChildScale = Lerp(random, 0.36, 0.6);
+        if (!options.LockCrystals)
+            Crystals = Lerp(random, 0.12, 0.9);
+        if (!options.LockVariation)
+            Variation = Lerp(random, 0.1, 0.55);
         EndUpdate();
     }
 

@@ -49,9 +49,9 @@ The right side is the control panel.
 - Drag a slider. The preview updates while the thumb is moving.
 - Type a number in the box beside a slider, then press Enter or click elsewhere to apply it. Escape puts the previous value back. Values are clamped to the slider's range. Use a decimal point (`.`), not a comma.
 - Point at a slider and scroll to nudge it. Hold Shift to take a larger step.
-- **Randomize** picks a new seed and a new shape. Diameter, thickness, and symmetry stay where you set them. Ctrl+R does the same thing.
-- **Shuffle**, next to the seed, changes only the seed. You will see a difference when **Variation** is above zero.
-- **Reset** restores every control, including the seed, to its default.
+- **Randomize** picks a new seed and a new shape. Ctrl+R does the same thing. The lock at the end of a row keeps that value. Diameter, thickness, and symmetry start locked. Unlock one if Randomize should change it. A lock does not stop you from editing the value yourself.
+- **Shuffle**, next to the seed, changes only the seed. It does nothing while the seed is locked. The pattern changes when **Variation** is above zero.
+- **Reset** restores every value, including the seed, to its default. Locks stay as you set them.
 - **Export STL…** (Ctrl+E) asks for a file name and writes a binary STL using the diameter and thickness currently on the sliders.
 
 If the window is short, the control list scrolls. Export stays pinned at the bottom.

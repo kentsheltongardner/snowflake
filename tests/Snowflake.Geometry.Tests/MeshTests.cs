@@ -81,6 +81,35 @@ public class MeshTests
     }
 
     [Fact]
+    public void Locked_values_are_not_randomized()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.ArmWidth = 0.1;
+        settings.BranchAngle = 40;
+        settings.Seed = 7;
+        settings.HubSize = 0.2;
+        settings.Diameter = 15;
+
+        settings.RandomizeShape(new Random(5), new RandomizeOptions
+        {
+            LockArmWidth = true,
+            LockBranchAngle = true,
+            LockSeed = true,
+        });
+
+        Assert.Equal(0.1, settings.ArmWidth, precision: 6);
+        Assert.Equal(40, settings.BranchAngle, precision: 6);
+        Assert.Equal(7, settings.Seed);
+        Assert.Equal(15, settings.Diameter, precision: 6);
+        Assert.NotEqual(0.2, settings.HubSize);
+
+        var opened = SnowflakeSettings.CreateDefault();
+        opened.Diameter = 15;
+        opened.RandomizeShape(new Random(8), new RandomizeOptions { LockDiameter = false });
+        Assert.InRange(opened.Diameter, 40, 160);
+    }
+
+    [Fact]
     public void Random_patterns_are_closed_solids()
     {
         var random = new Random(1234);

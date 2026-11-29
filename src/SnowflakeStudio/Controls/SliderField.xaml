@@ -21,6 +21,7 @@
       <ColumnDefinition Width="*"/>
       <ColumnDefinition Width="72"/>
       <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="Auto"/>
     </Grid.ColumnDefinitions>
     <TextBlock Text="{Binding Label, ElementName=Root}"
                VerticalAlignment="Center"
@@ -48,5 +49,8 @@
                Foreground="#8AA4B5"
                FontSize="11.5"
                Text="{Binding Suffix, ElementName=Root}"/>
+    <ToggleButton Grid.Column="4"
+                  Style="{StaticResource LockToggle}"
+                  IsChecked="{Binding IsLocked, ElementName=Root, Mode=TwoWay}"/>
   </Grid>
 </UserControl>

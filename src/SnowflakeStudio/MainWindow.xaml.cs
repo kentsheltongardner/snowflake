@@ -60,12 +60,12 @@ public partial class MainWindow : Window
     private void UpdateFieldStates()
     {
         bool branches = _settings.BranchRowCount > 0;
-        LevelsField.IsEnabled = branches;
-        BranchLengthField.IsEnabled = branches;
-        BranchAngleField.IsEnabled = branches;
-        BranchWidthField.IsEnabled = branches;
-        BranchTaperField.IsEnabled = branches;
-        ChildScaleField.IsEnabled = branches && _settings.LevelCount >= 2;
+        LevelsField.IsValueEnabled = branches;
+        BranchLengthField.IsValueEnabled = branches;
+        BranchAngleField.IsValueEnabled = branches;
+        BranchWidthField.IsValueEnabled = branches;
+        BranchTaperField.IsValueEnabled = branches;
+        ChildScaleField.IsValueEnabled = branches && _settings.LevelCount >= 2;
     }
 
     private string DescribeFeature(double millimeters)
@@ -83,21 +83,79 @@ public partial class MainWindow : Window
 
     private void OnRandomize(object sender, RoutedEventArgs e)
     {
-        double diameter = _settings.Diameter;
-        double thickness = _settings.Thickness;
-        int symmetry = _settings.SymmetryCount;
-        _settings.RandomizeShape();
-        StatusText.Text = $"New pattern. Print size stayed at {diameter.ToString("0.0", CultureInfo.InvariantCulture)} mm by {thickness.ToString("0.00", CultureInfo.InvariantCulture)} mm, with {symmetry} arms.";
+        var options = CurrentLocks();
+        _settings.RandomizeShape(options: options);
+        int locked = CountLocks(options);
+        StatusText.Text = locked == 0
+            ? "New pattern. Every value was randomized."
+            : $"New pattern. {locked} locked {(locked == 1 ? "value was" : "values were")} kept.";
+    }
+
+    private RandomizeOptions CurrentLocks() => new()
+    {
+        LockDiameter = DiameterField.IsLocked,
+        LockThickness = ThicknessField.IsLocked,
+        LockSymmetry = SymmetryField.IsLocked,
+        LockHubSize = HubField.IsLocked,
+        LockArmWidth = ArmWidthField.IsLocked,
+        LockArmTaper = ArmTaperField.IsLocked,
+        LockLevels = LevelsField.IsLocked,
+        LockBranchRows = BranchRowsField.IsLocked,
+        LockBranchLength = BranchLengthField.IsLocked,
+        LockBranchAngle = BranchAngleField.IsLocked,
+        LockBranchWidth = BranchWidthField.IsLocked,
+        LockBranchTaper = BranchTaperField.IsLocked,
+        LockChildScale = ChildScaleField.IsLocked,
+        LockCrystals = CrystalsField.IsLocked,
+        LockVariation = VariationField.IsLocked,
+        LockSeed = SeedLock.IsChecked == true,
+    };
+
+    private static int CountLocks(RandomizeOptions options)
+    {
+        bool[] flags =
+        [
+            options.LockDiameter,
+            options.LockThickness,
+            options.LockSymmetry,
+            options.LockHubSize,
+            options.LockArmWidth,
+            options.LockArmTaper,
+            options.LockLevels,
+            options.LockBranchRows,
+            options.LockBranchLength,
+            options.LockBranchAngle,
+            options.LockBranchWidth,
+            options.LockBranchTaper,
+            options.LockChildScale,
+            options.LockCrystals,
+            options.LockVariation,
+            options.LockSeed,
+        ];
+        int count = 0;
+        foreach (bool flag in flags)
+        {
+            if (flag)
+                count++;
+        }
+
+        return count;
     }
 
     private void OnReset(object sender, RoutedEventArgs e)
     {
         _settings.ResetToDefaults();
-        StatusText.Text = "Controls restored to their defaults.";
+        StatusText.Text = "Values restored to their defaults. Locks were left as they are.";
     }
 
     private void OnShuffleSeed(object sender, RoutedEventArgs e)
     {
+        if (SeedLock.IsChecked == true)
+        {
+            StatusText.Text = "Seed is locked, so Shuffle left it alone.";
+            return;
+        }
+
         _settings.Seed = Random.Shared.Next(0, 1_000_000);
         StatusText.Text = _settings.Variation <= 0
             ? "Seed updated. Raise variation above zero to let the seed change the pattern."

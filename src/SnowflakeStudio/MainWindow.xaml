@@ -23,7 +23,7 @@
   <Grid>
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*"/>
-      <ColumnDefinition Width="430"/>
+      <ColumnDefinition Width="468"/>
     </Grid.ColumnDefinitions>
 
     <views:SnowflakeView x:Name="Viewport" Grid.Column="0"/>
@@ -53,12 +53,12 @@
                       Style="{StaticResource BaseButton}"
                       Margin="0,0,6,0"
                       Click="OnRandomize"
-                      ToolTip="New seed and a new shape. Diameter, thickness, and symmetry stay as they are. Ctrl+R."/>
+                      ToolTip="New pattern. Locked values stay put. Diameter, thickness, and symmetry start locked. Ctrl+R."/>
               <Button Content="Reset"
                       Style="{StaticResource BaseButton}"
                       Margin="6,0,0,0"
                       Click="OnReset"
-                      ToolTip="Put every control back to its default."/>
+                      ToolTip="Put every value back to its default. Locks stay as they are."/>
             </UniformGrid>
             <Button x:Name="ExportButton"
                     Content="Export STL…"
@@ -88,14 +88,18 @@
                        LineHeight="17"
                        Margin="0,0,0,8"
                        Text="Major diameter and thickness are the printed size in millimeters. They are applied to the STL and do not change the preview."/>
-            <controls:SliderField Label="Major diameter"
+            <controls:SliderField x:Name="DiameterField"
+                                  IsLocked="True"
+                                  Label="Major diameter"
                                   Suffix="mm"
                                   Format="0.0"
                                   Minimum="{x:Static geo:ParameterRanges.MinDiameter}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxDiameter}"
                                   Value="{Binding Diameter, Mode=TwoWay}"
                                   ToolTip="Tip-to-tip size of the exported STL, in millimeters. The preview stays fitted to the window."/>
-            <controls:SliderField Label="Thickness"
+            <controls:SliderField x:Name="ThicknessField"
+                                  IsLocked="True"
+                                  Label="Thickness"
                                   Suffix="mm"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinThickness}"
@@ -104,26 +108,31 @@
                                   ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
 
             <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField Label="Symmetry"
+            <controls:SliderField x:Name="SymmetryField"
+                                  IsLocked="True"
+                                  Label="Symmetry"
                                   Format="0"
                                   Tick="1"
                                   Minimum="{x:Static geo:ParameterRanges.MinSymmetry}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxSymmetry}"
                                   Value="{Binding Symmetry, Mode=TwoWay}"
-                                  ToolTip="How many identical arms are rotated around the center. Real snowflakes have 6."/>
-            <controls:SliderField Label="Hub size"
+                                  ToolTip="How many identical arms are rotated around the center. Real snowflakes have 6. Starts locked, so Randomize keeps it until you unlock it."/>
+            <controls:SliderField x:Name="HubField"
+                                  Label="Hub size"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinHub}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxHub}"
                                   Value="{Binding HubSize, Mode=TwoWay}"
                                   ToolTip="Size of the center plate, relative to the radius."/>
-            <controls:SliderField Label="Arm width"
+            <controls:SliderField x:Name="ArmWidthField"
+                                  Label="Arm width"
                                   Format="0.000"
                                   Minimum="{x:Static geo:ParameterRanges.MinArmWidth}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxArmWidth}"
                                   Value="{Binding ArmWidth, Mode=TwoWay}"
                                   ToolTip="Width of each main arm, relative to the radius."/>
-            <controls:SliderField Label="Arm taper"
+            <controls:SliderField x:Name="ArmTaperField"
+                                  Label="Arm taper"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinTaper}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxTaper}"
@@ -186,13 +195,15 @@
                                   ToolTip="Length of twigs relative to the branch they grow from. Used when detail is 2 or 3."/>
 
             <TextBlock Text="PATTERN" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField Label="Crystals"
+            <controls:SliderField x:Name="CrystalsField"
+                                  Label="Crystals"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinCrystals}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxCrystals}"
                                   Value="{Binding Crystals, Mode=TwoWay}"
                                   ToolTip="Hexagonal plates at the center and along the arms. Zero turns them off."/>
-            <controls:SliderField Label="Variation"
+            <controls:SliderField x:Name="VariationField"
+                                  Label="Variation"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinVariation}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxVariation}"
@@ -202,6 +213,7 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="136"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
               </Grid.ColumnDefinitions>
               <TextBlock Text="Seed" VerticalAlignment="Center" Foreground="#D5E6F0" FontSize="12.5"/>
@@ -219,6 +231,10 @@
                       Padding="10,5"
                       Click="OnShuffleSeed"
                       ToolTip="Pick a new seed. The pattern changes when variation is above zero."/>
+              <ToggleButton x:Name="SeedLock"
+                            Grid.Column="3"
+                            Style="{StaticResource LockToggle}"
+                            ToolTip="Lock the seed so Randomize and Shuffle leave it alone. You can still edit it."/>
             </Grid>
           </StackPanel>
         </ScrollViewer>

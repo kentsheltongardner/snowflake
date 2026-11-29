@@ -55,6 +55,18 @@ public partial class SliderField : UserControl
         typeof(SliderField),
         new PropertyMetadata(0.0, OnRangeChanged));
 
+    public static readonly DependencyProperty IsLockedProperty = DependencyProperty.Register(
+        nameof(IsLocked),
+        typeof(bool),
+        typeof(SliderField),
+        new PropertyMetadata(false));
+
+    public static readonly DependencyProperty IsValueEnabledProperty = DependencyProperty.Register(
+        nameof(IsValueEnabled),
+        typeof(bool),
+        typeof(SliderField),
+        new PropertyMetadata(true, OnValueEnabledChanged));
+
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value),
         typeof(double),
@@ -68,6 +80,7 @@ public partial class SliderField : UserControl
         {
             ConfigureSlider();
             WriteText();
+            ApplyValueEnabled();
         };
     }
 
@@ -113,10 +126,22 @@ public partial class SliderField : UserControl
         set => SetValue(ValueProperty, value);
     }
 
+    public bool IsLocked
+    {
+        get => (bool)GetValue(IsLockedProperty);
+        set => SetValue(IsLockedProperty, value);
+    }
+
+    public bool IsValueEnabled
+    {
+        get => (bool)GetValue(IsValueEnabledProperty);
+        set => SetValue(IsValueEnabledProperty, value);
+    }
+
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        if (!IsEnabled)
+        if (!IsEnabled || !IsValueEnabled)
             return;
 
         double span = Math.Max(Maximum - Minimum, 0.0001);
@@ -144,6 +169,23 @@ public partial class SliderField : UserControl
     {
         if (sender is SliderField field)
             field.ConfigureSlider();
+    }
+
+    private static void OnValueEnabledChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        if (sender is SliderField field)
+            field.ApplyValueEnabled();
+    }
+
+    private void ApplyValueEnabled()
+    {
+        if (ValueSlider == null || NumberBox == null)
+            return;
+
+        ValueSlider.IsEnabled = IsValueEnabled;
+        NumberBox.IsEnabled = IsValueEnabled;
+        ValueSlider.Opacity = IsValueEnabled ? 1 : 0.4;
+        NumberBox.Opacity = IsValueEnabled ? 1 : 0.4;
     }
 
     private void ConfigureSlider()
