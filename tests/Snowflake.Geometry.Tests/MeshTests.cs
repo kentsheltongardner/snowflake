@@ -62,15 +62,14 @@ public class MeshTests
     }
 
     [Theory]
-    [InlineData(3, 1, 0)]
-    [InlineData(5, 2, 3)]
-    [InlineData(6, 2, 4)]
-    [InlineData(8, 3, 5)]
-    [InlineData(12, 1, 7)]
-    public void Symmetry_levels_and_branch_counts_stay_printable(int symmetry, int levels, int rows)
+    [InlineData(1, 0)]
+    [InlineData(2, 3)]
+    [InlineData(2, 4)]
+    [InlineData(3, 5)]
+    [InlineData(1, 7)]
+    public void Levels_and_branch_counts_stay_printable(int levels, int rows)
     {
         var settings = SnowflakeSettings.CreateDefault();
-        settings.Symmetry = symmetry;
         settings.Levels = levels;
         settings.BranchRows = rows;
         settings.Diameter = 120;
@@ -78,6 +77,8 @@ public class MeshTests
 
         var mesh = SnowflakeModel.BuildMesh(settings);
         MeshValidation.EnsurePrintable(mesh, 120, 1.2);
+        Assert.Equal(6, settings.SymmetryCount);
+        Assert.Equal(60, settings.BranchAngle, precision: 6);
     }
 
     [Fact]
@@ -85,7 +86,9 @@ public class MeshTests
     {
         var settings = SnowflakeSettings.CreateDefault();
         settings.ArmWidth = 0.1;
+        settings.BranchWidth = 0.07;
         settings.BranchAngle = 40;
+        settings.Symmetry = 9;
         settings.Seed = 7;
         settings.HubSize = 0.2;
         settings.Diameter = 15;
@@ -93,12 +96,14 @@ public class MeshTests
         settings.RandomizeShape(new Random(5), new RandomizeOptions
         {
             LockArmWidth = true,
-            LockBranchAngle = true,
+            LockBranchWidth = true,
             LockSeed = true,
         });
 
         Assert.Equal(0.1, settings.ArmWidth, precision: 6);
-        Assert.Equal(40, settings.BranchAngle, precision: 6);
+        Assert.Equal(0.07, settings.BranchWidth, precision: 6);
+        Assert.Equal(60, settings.BranchAngle, precision: 6);
+        Assert.Equal(6, settings.SymmetryCount);
         Assert.Equal(7, settings.Seed);
         Assert.Equal(15, settings.Diameter, precision: 6);
         Assert.NotEqual(0.2, settings.HubSize);
@@ -128,6 +133,63 @@ public class MeshTests
             var mesh = SnowflakeModel.BuildMesh(settings);
             MeshValidation.EnsurePrintable(mesh, settings.Diameter, settings.Thickness);
         }
+    }
+
+    [Fact]
+    public void Hub_crystal_points_lie_on_the_arm_centerlines()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Crystals = 1;
+        settings.Variation = 0;
+        settings.BranchRows = 0;
+        var polygons = SnowflakeBuilder.Build(settings);
+
+        Polygon? crystal = null;
+        double crystalRadius = 0;
+        foreach (var polygon in polygons)
+        {
+            if (polygon.Points.Length != 6)
+                continue;
+            double radius = polygon.Points[0].Length;
+            bool regular = polygon.Points.All(point => Math.Abs(point.Length - radius) < 1e-4);
+            if (!regular || radius <= crystalRadius)
+                continue;
+            crystal = polygon;
+            crystalRadius = radius;
+        }
+
+        Assert.NotNull(crystal);
+        Assert.Contains(crystal.Points, point => Math.Abs(Math.Atan2(point.Y, point.X) - Math.PI / 2) < 0.02);
+    }
+
+    [Fact]
+    public void Collinear_arm_segments_keep_independent_widths()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Variation = 1;
+        settings.ArmTaper = 0;
+        settings.BranchRows = 0;
+        settings.Crystals = 0;
+        settings.Seed = 4;
+        var polygons = SnowflakeBuilder.Build(settings);
+
+        var widths = new List<double>();
+        foreach (var polygon in polygons)
+        {
+            if (polygon.Points.Length != 4)
+                continue;
+            double centerX = polygon.Points.Average(point => point.X);
+            if (Math.Abs(centerX) > 0.05)
+                continue;
+            double edge0 = (polygon.Points[1] - polygon.Points[0]).Length;
+            double edge1 = (polygon.Points[2] - polygon.Points[1]).Length;
+            widths.Add(Math.Min(edge0, edge1));
+        }
+
+        Assert.True(widths.Count >= 3, $"Expected several arm segments, found {widths.Count}.");
+        double widest = widths.Max();
+        double narrowest = widths.Min();
+        Assert.True(widest > narrowest * 1.08, $"Segment widths {narrowest:0.000} and {widest:0.000} are not independent.");
     }
 
     [Fact]

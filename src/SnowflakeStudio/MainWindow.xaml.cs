@@ -62,7 +62,6 @@ public partial class MainWindow : Window
         bool branches = _settings.BranchRowCount > 0;
         LevelsField.IsValueEnabled = branches;
         BranchLengthField.IsValueEnabled = branches;
-        BranchAngleField.IsValueEnabled = branches;
         BranchWidthField.IsValueEnabled = branches;
         BranchTaperField.IsValueEnabled = branches;
         ChildScaleField.IsValueEnabled = branches && _settings.LevelCount >= 2;
@@ -95,14 +94,12 @@ public partial class MainWindow : Window
     {
         LockDiameter = DiameterField.IsLocked,
         LockThickness = ThicknessField.IsLocked,
-        LockSymmetry = SymmetryField.IsLocked,
         LockHubSize = HubField.IsLocked,
         LockArmWidth = ArmWidthField.IsLocked,
         LockArmTaper = ArmTaperField.IsLocked,
         LockLevels = LevelsField.IsLocked,
         LockBranchRows = BranchRowsField.IsLocked,
         LockBranchLength = BranchLengthField.IsLocked,
-        LockBranchAngle = BranchAngleField.IsLocked,
         LockBranchWidth = BranchWidthField.IsLocked,
         LockBranchTaper = BranchTaperField.IsLocked,
         LockChildScale = ChildScaleField.IsLocked,
@@ -117,14 +114,12 @@ public partial class MainWindow : Window
         [
             options.LockDiameter,
             options.LockThickness,
-            options.LockSymmetry,
             options.LockHubSize,
             options.LockArmWidth,
             options.LockArmTaper,
             options.LockLevels,
             options.LockBranchRows,
             options.LockBranchLength,
-            options.LockBranchAngle,
             options.LockBranchWidth,
             options.LockBranchTaper,
             options.LockChildScale,

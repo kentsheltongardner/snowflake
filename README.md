@@ -49,7 +49,7 @@ The right side is the control panel.
 - Drag a slider. The preview updates while the thumb is moving.
 - Type a number in the box beside a slider, then press Enter or click elsewhere to apply it. Escape puts the previous value back. Values are clamped to the slider's range. Use a decimal point (`.`), not a comma.
 - Point at a slider and scroll to nudge it. Hold Shift to take a larger step.
-- **Randomize** picks a new seed and a new shape. Ctrl+R does the same thing. The lock at the end of a row keeps that value. Diameter, thickness, and symmetry start locked. Unlock one if Randomize should change it. A lock does not stop you from editing the value yourself.
+- **Randomize** picks a new seed and a new shape. Ctrl+R does the same thing. The lock at the end of a row keeps that value. Diameter and thickness start locked. Unlock one if Randomize should change it. A lock does not stop you from editing the value yourself. Symmetry stays at 6 and every branch leaves its parent at 60°.
 - **Shuffle**, next to the seed, changes only the seed. It does nothing while the seed is locked. The pattern changes when **Variation** is above zero.
 - **Reset** restores every value, including the seed, to its default. Locks stay as you set them.
 - **Export STL…** (Ctrl+E) asks for a file name and writes a binary STL using the diameter and thickness currently on the sliders.
@@ -62,22 +62,22 @@ If the window is short, the control list scrolls. Export stays pinned at the bot
 | --- | --- |
 | Major diameter | Export only. Printed tip-to-tip size in millimeters. Side branches stay inside that circle, so they cannot make the part larger. The preview does not resize. |
 | Thickness | Export only. Printed height in millimeters, the Z size of the STL. The preview stays a flat plan view. |
-| Symmetry | How many copies of the arm are rotated around the center. 6 matches a natural snowflake. |
-| Hub size | Center plate, as a fraction of the radius. |
-| Arm width | Width of a main arm, as a fraction of the radius. |
-| Arm taper | How sharply the arm narrows toward the tip. |
-| Detail | 1 is side branches only, 2 adds twigs, 3 adds a finer row of twigs. |
-| Branches per side | How many side branches grow from each side of an arm. 0 leaves bare arms. |
-| Branch length | How far those branches reach before they are trimmed to the major diameter. |
-| Branch angle | Angle between a branch and its parent. 60° is the ice-crystal default. |
-| Branch width | Width of a side branch, as a fraction of the radius. |
-| Branch taper | How sharply a branch narrows toward its tip. |
+| Hub size | Center plate, as a fraction of the radius. Its points lie on the six arm centerlines. |
+| Arm width | Nominal width of a main-arm segment, as a fraction of the radius. |
+| Arm taper | Biases later arm segments narrower. Each segment still picks its own width. |
+| Detail | 1 is side branches only. 2 sprouts twigs from the joints on those branches. 3 sprouts another row from the twig joints. |
+| Branches per side | How many side branches grow from each side of an arm, one pair per joint. 0 leaves bare arms. |
+| Branch length | How far those branches reach before they are trimmed to the major diameter. The reach is split into segments whose lengths are chosen separately. |
+| Branch width | Nominal width of a branch segment, as a fraction of the radius. The next segment does not inherit it. |
+| Branch taper | Biases later segments of a branch narrower. |
 | Twig scale | Length of a twig relative to the branch it grows from. Used at detail 2 and 3. |
-| Crystals | Hexagonal plates on the center and along the arms. 0 turns them off. |
-| Variation | How far the seed may nudge spacing and length. 0 makes every arm a clean copy and ignores the seed. |
+| Crystals | Hexagonal plates on the center and along the arms. The center plate is turned so a point sits on each arm. 0 turns the plates off. |
+| Variation | How far the seed may nudge each segment's length and width on its own. 0 makes every arm a clean copy and ignores the seed. |
 | Seed | The random stream for that nudge. The same seed and the same slider values rebuild the same flake. |
 
-The line under the buttons estimates the narrowest stem in millimeters. Tips still taper to a point. Under about 0.6 mm, a 0.4 mm nozzle will struggle. Thickness under 0.8 mm is easy to snap.
+The line under the buttons estimates the narrowest bar in millimeters. Each bar is a square-ended rectangle, and a branch is several of those bars joined end to end. Twigs leave from the joints, at 60°. Under about 0.6 mm, a 0.4 mm nozzle will struggle. Thickness under 0.8 mm is easy to snap.
+
+There are always six arms. Branch angle is always 60°. Neither one is a slider.
 
 Branch controls dim when they would have no effect (no branches, or twigs while detail is 1).
 

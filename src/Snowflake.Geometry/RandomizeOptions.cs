@@ -1,15 +1,14 @@
 namespace Snowflake.Geometry;
 
 /// <summary>
-/// Which values Randomize must leave alone. Diameter, thickness, and symmetry start locked.
+/// Which values Randomize must leave alone. Diameter and thickness start locked.
+/// Symmetry and branch angle are not parameters.
 /// </summary>
 public sealed class RandomizeOptions
 {
     public bool LockDiameter { get; init; } = true;
 
     public bool LockThickness { get; init; } = true;
-
-    public bool LockSymmetry { get; init; } = true;
 
     public bool LockSeed { get; init; }
 
@@ -24,8 +23,6 @@ public sealed class RandomizeOptions
     public bool LockBranchRows { get; init; }
 
     public bool LockBranchLength { get; init; }
-
-    public bool LockBranchAngle { get; init; }
 
     public bool LockBranchWidth { get; init; }
 

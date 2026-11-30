@@ -53,7 +53,7 @@
                       Style="{StaticResource BaseButton}"
                       Margin="0,0,6,0"
                       Click="OnRandomize"
-                      ToolTip="New pattern. Locked values stay put. Diameter, thickness, and symmetry start locked. Ctrl+R."/>
+                      ToolTip="New pattern. Locked values stay put. Diameter and thickness start locked. Ctrl+R."/>
               <Button Content="Reset"
                       Style="{StaticResource BaseButton}"
                       Margin="6,0,0,0"
@@ -108,15 +108,6 @@
                                   ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
 
             <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField x:Name="SymmetryField"
-                                  IsLocked="True"
-                                  Label="Symmetry"
-                                  Format="0"
-                                  Tick="1"
-                                  Minimum="{x:Static geo:ParameterRanges.MinSymmetry}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxSymmetry}"
-                                  Value="{Binding Symmetry, Mode=TwoWay}"
-                                  ToolTip="How many identical arms are rotated around the center. Real snowflakes have 6. Starts locked, so Randomize keeps it until you unlock it."/>
             <controls:SliderField x:Name="HubField"
                                   Label="Hub size"
                                   Format="0.00"
@@ -137,7 +128,7 @@
                                   Minimum="{x:Static geo:ParameterRanges.MinTaper}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxTaper}"
                                   Value="{Binding ArmTaper, Mode=TwoWay}"
-                                  ToolTip="How much each arm narrows toward the tip. Higher is sharper."/>
+                                  ToolTip="Biases later arm segments narrower. Each segment still has its own width."/>
 
             <TextBlock Text="BRANCHES" Style="{StaticResource SectionLabel}"/>
             <controls:SliderField x:Name="LevelsField"
@@ -147,7 +138,7 @@
                                   Minimum="{x:Static geo:ParameterRanges.MinLevels}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxLevels}"
                                   Value="{Binding Levels, Mode=TwoWay}"
-                                  ToolTip="1 draws side branches only. 2 adds twigs on those branches. 3 adds another, finer row."/>
+                                  ToolTip="1 draws side branches only. 2 sprouts twigs from the joints on those branches. 3 sprouts another row from the twig joints."/>
             <controls:SliderField x:Name="BranchRowsField"
                                   Label="Branches per side"
                                   Format="0"
@@ -162,30 +153,21 @@
                                   Minimum="{x:Static geo:ParameterRanges.MinBranchLength}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxBranchLength}"
                                   Value="{Binding BranchLength, Mode=TwoWay}"
-                                  ToolTip="How far side branches reach. They are trimmed so they cannot grow past the major diameter."/>
-            <controls:SliderField x:Name="BranchAngleField"
-                                  Label="Branch angle"
-                                  Suffix="°"
-                                  Format="0"
-                                  Tick="1"
-                                  Minimum="{x:Static geo:ParameterRanges.MinBranchAngle}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchAngle}"
-                                  Value="{Binding BranchAngle, Mode=TwoWay}"
-                                  ToolTip="Angle between a branch and the arm it grows from. Ice crystals favor 60°."/>
+                                  ToolTip="How far side branches reach, split across their segments. They stop at the major diameter."/>
             <controls:SliderField x:Name="BranchWidthField"
                                   Label="Branch width"
                                   Format="0.000"
                                   Minimum="{x:Static geo:ParameterRanges.MinBranchWidth}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxBranchWidth}"
                                   Value="{Binding BranchWidth, Mode=TwoWay}"
-                                  ToolTip="Width of the side branches, relative to the radius."/>
+                                  ToolTip="Nominal width of a branch segment, relative to the radius. The segment beside it picks its own width."/>
             <controls:SliderField x:Name="BranchTaperField"
                                   Label="Branch taper"
                                   Format="0.00"
                                   Minimum="{x:Static geo:ParameterRanges.MinBranchTaper}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxBranchTaper}"
                                   Value="{Binding BranchTaper, Mode=TwoWay}"
-                                  ToolTip="How much branches narrow toward their tips."/>
+                                  ToolTip="Biases later segments of a branch narrower. Neighboring segments do not copy each other's width."/>
             <controls:SliderField x:Name="ChildScaleField"
                                   Label="Twig scale"
                                   Format="0.00"
@@ -208,7 +190,7 @@
                                   Minimum="{x:Static geo:ParameterRanges.MinVariation}"
                                   Maximum="{x:Static geo:ParameterRanges.MaxVariation}"
                                   Value="{Binding Variation, Mode=TwoWay}"
-                                  ToolTip="How far the seed may nudge spacing and length. Zero keeps every arm identical and ignores the seed. Symmetry is preserved either way."/>
+                                  ToolTip="How far the seed may nudge each segment's length and width on its own. Zero keeps every arm identical and ignores the seed."/>
             <Grid Margin="0,4,0,12" MinHeight="28" ToolTip="Same seed and settings always rebuild the same snowflake.">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="136"/>

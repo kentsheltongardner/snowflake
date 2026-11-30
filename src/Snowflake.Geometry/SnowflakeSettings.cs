@@ -185,8 +185,8 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Picks a new pattern. Locked values are left alone. Diameter, thickness, and symmetry
-    /// start locked so a print size and arm count are not thrown away unless the caller opens them.
+    /// Picks a new pattern. Locked values are left alone. Diameter and thickness start locked.
+    /// Symmetry stays at 6 and branch angle stays at 60°.
     /// </summary>
     public void RandomizeShape(Random? random = null, RandomizeOptions? options = null)
     {
@@ -199,26 +199,22 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
             Diameter = Math.Round(Lerp(random, 40, 160), 1);
         if (!options.LockThickness)
             Thickness = Math.Round(Lerp(random, 1.5, 6), 2);
-        if (!options.LockSymmetry)
-            Symmetry = random.NextDouble() < 0.65 ? 6 : random.Next(4, 9);
         if (!options.LockHubSize)
             HubSize = Lerp(random, 0.07, 0.16);
         if (!options.LockArmWidth)
-            ArmWidth = Lerp(random, 0.034, 0.072);
+            ArmWidth = Lerp(random, 0.04, 0.08);
         if (!options.LockArmTaper)
-            ArmTaper = Lerp(random, 0.6, 0.9);
+            ArmTaper = Lerp(random, 0.05, 0.7);
         if (!options.LockLevels)
             Levels = random.NextDouble() < 0.22 ? 3 : 2;
         if (!options.LockBranchRows)
             BranchRows = random.Next(3, 7);
         if (!options.LockBranchLength)
             BranchLength = Lerp(random, 0.3, 0.55);
-        if (!options.LockBranchAngle)
-            BranchAngle = Lerp(random, 52, 68);
         if (!options.LockBranchWidth)
-            BranchWidth = Lerp(random, 0.02, 0.046);
+            BranchWidth = Lerp(random, 0.028, 0.055);
         if (!options.LockBranchTaper)
-            BranchTaper = Lerp(random, 0.5, 0.86);
+            BranchTaper = Lerp(random, 0.05, 0.7);
         if (!options.LockChildScale)
             ChildScale = Lerp(random, 0.36, 0.6);
         if (!options.LockCrystals)

@@ -11,8 +11,8 @@ public static class ParameterRanges
     public const double MaxThickness = 20;
     public const double DefaultThickness = 3;
 
-    public const double MinSymmetry = 3;
-    public const double MaxSymmetry = 12;
+    public const double MinSymmetry = 6;
+    public const double MaxSymmetry = 6;
     public const double DefaultSymmetry = 6;
 
     public const double MinHub = 0.04;
@@ -21,11 +21,11 @@ public static class ParameterRanges
 
     public const double MinArmWidth = 0.018;
     public const double MaxArmWidth = 0.14;
-    public const double DefaultArmWidth = 0.048;
+    public const double DefaultArmWidth = 0.058;
 
     public const double MinTaper = 0;
     public const double MaxTaper = 0.95;
-    public const double DefaultArmTaper = 0.62;
+    public const double DefaultArmTaper = 0.25;
 
     public const double MinLevels = 1;
     public const double MaxLevels = 3;
@@ -39,17 +39,17 @@ public static class ParameterRanges
     public const double MaxBranchLength = 0.75;
     public const double DefaultBranchLength = 0.42;
 
-    public const double MinBranchAngle = 30;
-    public const double MaxBranchAngle = 80;
+    public const double MinBranchAngle = 60;
+    public const double MaxBranchAngle = 60;
     public const double DefaultBranchAngle = 60;
 
     public const double MinBranchWidth = 0.01;
     public const double MaxBranchWidth = 0.09;
-    public const double DefaultBranchWidth = 0.04;
+    public const double DefaultBranchWidth = 0.046;
 
     public const double MinBranchTaper = 0;
     public const double MaxBranchTaper = 0.95;
-    public const double DefaultBranchTaper = 0.62;
+    public const double DefaultBranchTaper = 0.25;
 
     public const double MinChildScale = 0.25;
     public const double MaxChildScale = 0.8;
