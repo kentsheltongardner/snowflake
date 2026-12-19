@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     private static readonly SolidColorBrush WarnBrush;
 
     private readonly SnowflakeSettings _settings;
+
+    /// <summary>The outline on screen and a copy of the settings it was built from. Export extrudes this.</summary>
+    private (SnowflakeSettings Settings, Outline Outline)? _shown;
     private bool _seedEditing;
     private bool _exporting;
 
@@ -44,8 +47,10 @@ public partial class MainWindow : Window
     {
         try
         {
-            var polygons = SnowflakeBuilder.Build(_settings);
-            Viewport.Show(polygons, _settings.Seed);
+            _shown = null;
+            var outline = SnowflakeModel.BuildOutline(_settings);
+            _shown = (_settings.Clone(), outline);
+            Viewport.Show(outline, _settings.Seed);
             double feature = SnowflakeBuilder.ApproximateThinnestFeatureMm(_settings);
             FeatureHint.Text = DescribeFeature(feature);
             FeatureHint.Foreground = feature < 0.6 || _settings.Thickness < 0.8 ? WarnBrush : MutedBrush;
@@ -162,7 +167,10 @@ public partial class MainWindow : Window
         if (_exporting)
             return;
 
-        var snapshot = _settings.Clone();
+        // Export the exact outline on screen. If the last rebuild failed, build again so its error is shown.
+        var shown = _shown;
+        var snapshot = shown?.Settings ?? _settings.Clone();
+        var outline = shown?.Outline;
         var dialog = new SaveFileDialog
         {
             Filter = "STL mesh (*.stl)|*.stl",
@@ -186,7 +194,7 @@ public partial class MainWindow : Window
         {
             int triangles = await Task.Run(() =>
             {
-                var mesh = SnowflakeModel.BuildMesh(snapshot);
+                var mesh = SnowflakeModel.BuildMesh(outline ?? SnowflakeModel.BuildOutline(snapshot), snapshot);
                 var bytes = StlWriter.ToBytes(mesh, StlWriter.HeaderFor(snapshot));
                 File.WriteAllBytes(path, bytes);
                 return mesh.Triangles.Length;

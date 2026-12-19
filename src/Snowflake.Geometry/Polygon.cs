@@ -62,19 +62,4 @@ public sealed class Polygon
 
         return new Polygon(points);
     }
-
-    /// <summary>
-    /// Builds a CCW outline from a left and right rail. Both rails run from the base toward the tip,
-    /// and <paramref name="left"/> is on the left of that direction.
-    /// </summary>
-    public static Polygon FromRails(IReadOnlyList<Vec2> left, IReadOnlyList<Vec2> right)
-    {
-        var points = new Vec2[left.Count + right.Count];
-        int index = 0;
-        for (int i = 0; i < right.Count; i++)
-            points[index++] = right[i];
-        for (int i = left.Count - 1; i >= 0; i--)
-            points[index++] = left[i];
-        return new Polygon(points);
-    }
 }

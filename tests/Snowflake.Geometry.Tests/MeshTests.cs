@@ -17,7 +17,7 @@ public class MeshTests
             new Vec2(-5, 5),
         ]);
 
-        var mesh = PrismExtruder.Extrude([square], radius: 1, thickness: 2);
+        var mesh = PrismExtruder.Extrude(Outline.Union([square]), radius: 1, thickness: 2);
 
         Assert.True(MeshValidation.IsWatertight(mesh, out int open), $"Open edges: {open}");
         Assert.InRange(MeshValidation.SignedVolume(mesh), 199.9, 200.1);
@@ -36,7 +36,13 @@ public class MeshTests
             new([new Vec2(3, -3), new Vec2(5, -3), new Vec2(5, 3), new Vec2(3, 3)]),
         ];
 
-        var mesh = PrismExtruder.Extrude(frame, radius: 1, thickness: 2);
+        var outline = Outline.Union(frame);
+        var mesh = PrismExtruder.Extrude(outline, radius: 1, thickness: 2);
+
+        // The preview fills with the nonzero rule, so the hole must wind against the outer loop.
+        Assert.Equal(2, outline.Contours.Count);
+        Assert.Single(outline.Contours, contour => contour.SignedArea() > 0);
+        Assert.Single(outline.Contours, contour => contour.SignedArea() < 0);
 
         Assert.True(MeshValidation.IsWatertight(mesh, out int open), $"Open edges: {open}");
         // 10×10 outer square minus a 6×6 hole, extruded 2 mm.
@@ -173,17 +179,18 @@ public class MeshTests
         settings.Seed = 4;
         var polygons = SnowflakeBuilder.Build(settings);
 
+        // Bars are elongated hexagons. Points 0 and 2 are the two shoulders at the start of the bar,
+        // so their distance is the bar width. Regular hexagons are crystal plates, not bars.
         var widths = new List<double>();
         foreach (var polygon in polygons)
         {
-            if (polygon.Points.Length != 4)
+            if (polygon.Points.Length != 6 || IsRegular(polygon))
                 continue;
             double centerX = polygon.Points.Average(point => point.X);
-            if (Math.Abs(centerX) > 0.05)
+            double centerY = polygon.Points.Average(point => point.Y);
+            if (Math.Abs(centerX) > 0.05 || centerY <= 0)
                 continue;
-            double edge0 = (polygon.Points[1] - polygon.Points[0]).Length;
-            double edge1 = (polygon.Points[2] - polygon.Points[1]).Length;
-            widths.Add(Math.Min(edge0, edge1));
+            widths.Add((polygon.Points[2] - polygon.Points[0]).Length);
         }
 
         Assert.True(widths.Count >= 3, $"Expected several arm segments, found {widths.Count}.");
@@ -282,6 +289,144 @@ public class MeshTests
         Assert.Contains("80.00", header, StringComparison.Ordinal);
         Assert.Contains("3.00", header, StringComparison.Ordinal);
         Assert.Contains(settings.Seed.ToString(CultureInfo.InvariantCulture), header, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(777379)]
+    [InlineData(285499)]
+    [InlineData(48291)]
+    public void Exported_top_face_matches_the_drawn_shapes(int seed)
+    {
+        // Every point that a bar or plate covers must be printed, and nothing else.
+        // A floating-point tessellator used to drop and duplicate slivers where bars overlapped.
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.RandomizeShape(new Random(seed), new RandomizeOptions { LockSeed = true });
+        settings.Seed = seed;
+        double radius = settings.Diameter * 0.5;
+        var shapes = SnowflakeBuilder.Build(settings);
+        var mesh = SnowflakeModel.BuildMesh(settings);
+        var caps = mesh.Triangles
+            .Select(triangle => new[] { mesh.Vertices[triangle.A], mesh.Vertices[triangle.B], mesh.Vertices[triangle.C] })
+            .Where(corners => corners.All(corner => corner.Z > settings.Thickness * 0.5))
+            .ToArray();
+
+        // Sample a grid over the unit square. Each shape and cap triangle marks only the cells in its bounding box.
+        const int grid = 400;
+        const double margin = 2e-3;
+        var clearlyInside = new bool[grid * grid];
+        var nearShape = new bool[grid * grid];
+        var covering = new int[grid * grid];
+        foreach (var shape in shapes)
+        {
+            ForEachCellNear(shape.Points, grid, (cell, x, y) =>
+            {
+                clearlyInside[cell] |= InsideConvex(shape, x, y, margin);
+                nearShape[cell] |= InsideConvex(shape, x, y, -margin);
+            });
+        }
+
+        foreach (var corners in caps)
+        {
+            var unit = corners.Select(corner => new Vec2(corner.X / radius, corner.Y / radius)).ToArray();
+            ForEachCellNear(unit, grid, (cell, x, y) =>
+            {
+                if (InTriangle(unit, x, y))
+                    covering[cell]++;
+            });
+        }
+
+        int mismatches = 0;
+        for (int cell = 0; cell < grid * grid; cell++)
+        {
+            if (clearlyInside[cell] != nearShape[cell])
+                continue; // too close to an edge to judge on a sampling grid
+            if (covering[cell] != (clearlyInside[cell] ? 1 : 0))
+                mismatches++;
+        }
+
+        Assert.Equal(0, mismatches);
+    }
+
+    [Fact]
+    public void Top_face_area_equals_the_outline_area()
+    {
+        var settings = SnowflakeSettings.CreateDefault();
+        settings.Diameter = 100;
+        settings.Thickness = 2;
+        var outline = SnowflakeModel.BuildOutline(settings);
+        var mesh = SnowflakeModel.BuildMesh(outline, settings);
+
+        double radius = settings.Diameter * 0.5;
+        double expectedVolume = outline.Area * radius * radius * settings.Thickness;
+        Assert.Equal(expectedVolume, MeshValidation.SignedVolume(mesh), precision: 3);
+    }
+
+    [Fact]
+    public void Clockwise_shapes_add_area_instead_of_cutting_holes()
+    {
+        Polygon counterclockwise = new([new Vec2(0, 0), new Vec2(2, 0), new Vec2(2, 2), new Vec2(0, 2)]);
+        Polygon clockwise = new([new Vec2(1, 1), new Vec2(1, 3), new Vec2(3, 3), new Vec2(3, 1)]);
+
+        var outline = Outline.Union([counterclockwise, clockwise]);
+
+        Assert.Single(outline.Contours);
+        Assert.Equal(7, outline.Area, precision: 9);
+    }
+
+    [Fact]
+    public void Outline_reaches_the_unit_circle()
+    {
+        var outline = SnowflakeModel.BuildOutline(SnowflakeSettings.CreateDefault());
+        Assert.InRange(outline.MaxRadius, 1 - 1e-7, 1 + 1e-7);
+    }
+
+    private static bool IsRegular(Polygon polygon)
+    {
+        var center = new Vec2(polygon.Points.Average(point => point.X), polygon.Points.Average(point => point.Y));
+        double radius = (polygon.Points[0] - center).Length;
+        return polygon.Points.All(point => Math.Abs((point - center).Length - radius) < 1e-6);
+    }
+
+    /// <summary>Inside a CCW convex polygon by at least <paramref name="margin"/> (negative widens it).</summary>
+    private static bool InsideConvex(Polygon polygon, double x, double y, double margin)
+    {
+        var points = polygon.Points;
+        for (int i = 0; i < points.Length; i++)
+        {
+            var a = points[i];
+            var edge = points[(i + 1) % points.Length] - a;
+            double length = edge.Length;
+            if (length < 1e-14)
+                continue;
+            if ((edge.X * (y - a.Y) - edge.Y * (x - a.X)) / length < margin)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Visits the sample cells of a <paramref name="grid"/>² grid over [-1, 1]² that lie near the points' bounding box.</summary>
+    private static void ForEachCellNear(Vec2[] points, int grid, Action<int, double, double> visit)
+    {
+        int Column(double value) => Math.Clamp((int)((value + 1) * 0.5 * grid), 0, grid - 1);
+        int i0 = Column(points.Min(point => point.X) - 0.01), i1 = Column(points.Max(point => point.X) + 0.01);
+        int j0 = Column(points.Min(point => point.Y) - 0.01), j1 = Column(points.Max(point => point.Y) + 0.01);
+        for (int j = j0; j <= j1; j++)
+        {
+            for (int i = i0; i <= i1; i++)
+                visit(j * grid + i, -1 + (i + 0.5) * 2.0 / grid, -1 + (j + 0.5) * 2.0 / grid);
+        }
+    }
+
+    private static bool InTriangle(Vec2[] corners, double x, double y)
+    {
+        static double Side(Vec2 a, Vec2 b, double x, double y)
+            => (b.X - a.X) * (y - a.Y) - (b.Y - a.Y) * (x - a.X);
+
+        double d1 = Side(corners[0], corners[1], x, y);
+        double d2 = Side(corners[1], corners[2], x, y);
+        double d3 = Side(corners[2], corners[0], x, y);
+        return (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
     }
 
     private static string Signature(IReadOnlyList<Polygon> polygons)

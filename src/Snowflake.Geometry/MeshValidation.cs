@@ -36,20 +36,18 @@ public static class MeshValidation
             return index;
         }
 
-        var open = new Dictionary<(int A, int B), int>();
+        var edges = new EdgeBalance();
         foreach (var triangle in mesh.Triangles)
         {
             int a = Identify(mesh.Vertices[triangle.A]);
             int b = Identify(mesh.Vertices[triangle.B]);
             int c = Identify(mesh.Vertices[triangle.C]);
-            AddEdge(open, a, b);
-            AddEdge(open, b, c);
-            AddEdge(open, c, a);
+            edges.Add(a, b);
+            edges.Add(b, c);
+            edges.Add(c, a);
         }
 
-        openEdges = 0;
-        foreach (int count in open.Values)
-            openEdges += count;
+        openEdges = edges.Count;
         return openEdges == 0;
     }
 
@@ -98,22 +96,6 @@ public static class MeshValidation
             throw new InvalidOperationException(
                 $"The mesh diameter is {measuredDiameter:0.00} mm, but the requested major diameter is {diameterMm:0.00} mm.");
         }
-    }
-
-    private static void AddEdge(Dictionary<(int A, int B), int> open, int a, int b)
-    {
-        var reverse = (b, a);
-        if (open.TryGetValue(reverse, out int reverseCount))
-        {
-            if (reverseCount == 1)
-                open.Remove(reverse);
-            else
-                open[reverse] = reverseCount - 1;
-            return;
-        }
-
-        open.TryGetValue((a, b), out int forward);
-        open[(a, b)] = forward + 1;
     }
 
     private readonly record struct Quantized(long X, long Y, long Z)

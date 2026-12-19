@@ -15,7 +15,7 @@ The app is WPF, so it is Windows-only. Check the SDK with:
 dotnet --version
 ```
 
-You want a `10.x` SDK. No other libraries have to be installed by hand; `dotnet restore` pulls in [LibTessDotNet](https://www.nuget.org/packages/LibTessDotNet) for the mesh.
+You want a `10.x` SDK. No other libraries have to be installed by hand; `dotnet restore` pulls in [Clipper2](https://www.nuget.org/packages/Clipper2) for the outline and mesh.
 
 ## Run it
 
@@ -98,7 +98,9 @@ The mesh is a closed solid. `dotnet test` checks that the default flake, the ext
 
 ## How the shape is built
 
-One arm is drawn, mirrored across its spine, then rotated around the center. Variation is applied before that copy, so the flake stays symmetrical even when the seed is busy. Arm tips define the major diameter. After the outline is filled, it is extruded to the thickness you set and scaled so the farthest point in the plane sits on that diameter.
+One arm is drawn, mirrored across its spine, then rotated around the center. Variation is applied before that copy, so the flake stays symmetrical even when the seed is busy. Arm tips define the major diameter: the pattern is scaled so the farthest point sits on the unit circle, which export maps to that diameter.
+
+Every bar and plate is then merged into one outline with Clipper2, which works on an exact integer grid. The preview draws that outline, and export triangulates and extrudes the same outline, so the STL matches the preview exactly. (Tessellating the overlapping bars directly in floating point dropped and duplicated slivers where bars met.)
 
 ## Project layout
 
@@ -115,4 +117,4 @@ tests/Snowflake.Geometry.Tests/
 dotnet test
 ```
 
-The tests cover closed meshes, the printed diameter and thickness, rotational symmetry, seed stability, and the STL header.
+The tests cover closed meshes, the printed diameter and thickness, rotational symmetry, seed stability, the STL header, and that the exported top face covers exactly the shapes the preview draws.
