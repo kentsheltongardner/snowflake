@@ -25,10 +25,16 @@ public static class SnowflakeModel
     /// <summary>Extrudes an outline already built for <paramref name="settings"/>, at its print size.</summary>
     public static Mesh3D BuildMesh(Outline outline, SnowflakeSettings settings)
     {
-        ArgumentNullException.ThrowIfNull(outline);
         ArgumentNullException.ThrowIfNull(settings);
-        var mesh = PrismExtruder.Extrude(outline, settings.Diameter * 0.5, settings.Thickness);
-        MeshValidation.EnsurePrintable(mesh, settings.Diameter, settings.Thickness);
+        return BuildMesh(outline, settings.Diameter, settings.Thickness);
+    }
+
+    /// <summary>Extrudes a unit-radius outline to <paramref name="diameter"/> across and <paramref name="thickness"/> tall, in millimeters.</summary>
+    public static Mesh3D BuildMesh(Outline outline, double diameter, double thickness)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        var mesh = PrismExtruder.Extrude(outline, diameter * 0.5, thickness);
+        MeshValidation.EnsurePrintable(mesh, diameter, thickness);
         return mesh;
     }
 }

@@ -12,6 +12,7 @@ public partial class SliderField : UserControl
     private static readonly SolidColorBrush ErrorBrush;
 
     private bool _editing;
+    private bool _syncingSlider;
 
     static SliderField()
     {
@@ -54,6 +55,13 @@ public partial class SliderField : UserControl
         typeof(double),
         typeof(SliderField),
         new PropertyMetadata(0.0, OnRangeChanged));
+
+    /// <summary>Spreads the slider evenly over orders of magnitude, for rates such as 0.001 to 0.1.</summary>
+    public static readonly DependencyProperty IsLogarithmicProperty = DependencyProperty.Register(
+        nameof(IsLogarithmic),
+        typeof(bool),
+        typeof(SliderField),
+        new PropertyMetadata(false, OnRangeChanged));
 
     public static readonly DependencyProperty IsLockedProperty = DependencyProperty.Register(
         nameof(IsLocked),
@@ -126,6 +134,12 @@ public partial class SliderField : UserControl
         set => SetValue(ValueProperty, value);
     }
 
+    public bool IsLogarithmic
+    {
+        get => (bool)GetValue(IsLogarithmicProperty);
+        set => SetValue(IsLogarithmicProperty, value);
+    }
+
     public bool IsLocked
     {
         get => (bool)GetValue(IsLockedProperty);
@@ -144,12 +158,18 @@ public partial class SliderField : UserControl
         if (!IsEnabled || !IsValueEnabled)
             return;
 
-        double span = Math.Max(Maximum - Minimum, 0.0001);
-        double step = Tick > 0 ? Tick : span / 80.0;
-        if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
-            step *= 5;
-
-        Value = Math.Clamp(Value + Math.Sign(e.Delta) * step, Minimum, Maximum);
+        int notches = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift ? 5 : 1;
+        if (IsLogarithmic)
+        {
+            double ratio = Math.Pow(Maximum / Minimum, notches / 80.0);
+            Value = Math.Clamp(Math.Sign(e.Delta) > 0 ? Value * ratio : Value / ratio, Minimum, Maximum);
+        }
+        else
+        {
+            double span = Math.Max(Maximum - Minimum, 0.0001);
+            double step = (Tick > 0 ? Tick : span / 80.0) * notches;
+            Value = Math.Clamp(Value + Math.Sign(e.Delta) * step, Minimum, Maximum);
+        }
         e.Handled = true;
     }
 
@@ -161,7 +181,10 @@ public partial class SliderField : UserControl
 
     private static void OnValueChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
-        if (sender is SliderField field && !field._editing)
+        if (sender is not SliderField field)
+            return;
+        field.SyncSlider();
+        if (!field._editing)
             field.WriteText();
     }
 
@@ -193,11 +216,41 @@ public partial class SliderField : UserControl
         if (ValueSlider == null)
             return;
 
-        double span = Math.Max(Maximum - Minimum, Tick > 0 ? Tick : 1);
-        ValueSlider.TickFrequency = Tick > 0 ? Tick : 0.001;
-        ValueSlider.IsSnapToTickEnabled = Tick > 0;
-        ValueSlider.SmallChange = Tick > 0 ? Tick : span / 100.0;
-        ValueSlider.LargeChange = Tick > 0 ? Tick * 2 : span / 10.0;
+        bool snaps = Tick > 0 && !IsLogarithmic;
+        _syncingSlider = true;
+        ValueSlider.Minimum = ToSlider(Minimum);
+        ValueSlider.Maximum = ToSlider(Maximum);
+        _syncingSlider = false;
+        double span = Math.Max(ValueSlider.Maximum - ValueSlider.Minimum, snaps ? Tick : 1e-9);
+        ValueSlider.TickFrequency = snaps ? Tick : span / 1000.0;
+        ValueSlider.IsSnapToTickEnabled = snaps;
+        ValueSlider.SmallChange = snaps ? Tick : span / 100.0;
+        ValueSlider.LargeChange = snaps ? Tick * 2 : span / 10.0;
+        SyncSlider();
+    }
+
+    /// <summary>Slider position for a value: the value itself, or its logarithm.</summary>
+    private double ToSlider(double value) => IsLogarithmic ? Math.Log(Math.Max(value, 1e-12)) : value;
+
+    private double FromSlider(double position) => IsLogarithmic ? Math.Exp(position) : position;
+
+    private void SyncSlider()
+    {
+        if (ValueSlider == null)
+            return;
+        _syncingSlider = true;
+        ValueSlider.Value = ToSlider(Value);
+        _syncingSlider = false;
+    }
+
+    private void OnSliderValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_syncingSlider)
+            return;
+        double value = FromSlider(e.NewValue);
+        if (Tick > 0)
+            value = Math.Round(value / Tick) * Tick;
+        Value = Math.Clamp(value, Minimum, Maximum);
     }
 
     private void WriteText()

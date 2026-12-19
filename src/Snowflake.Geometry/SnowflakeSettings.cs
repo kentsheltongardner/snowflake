@@ -1,13 +1,10 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
-
 namespace Snowflake.Geometry;
 
 /// <summary>
 /// Every control on the design surface. Shape values are fractions of the radius.
 /// Diameter and thickness are millimeters.
 /// </summary>
-public sealed class SnowflakeSettings : INotifyPropertyChanged
+public sealed class SnowflakeSettings : SettingsBase
 {
     private double _diameter = ParameterRanges.DefaultDiameter;
     private double _thickness = ParameterRanges.DefaultThickness;
@@ -25,13 +22,6 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
     private double _lace = ParameterRanges.DefaultLace;
     private double _variation = ParameterRanges.DefaultVariation;
     private int _seed = ParameterRanges.DefaultSeed;
-    private int _batch;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
-    /// <summary>Fires once after a single edit, or once at the end of a batch such as Randomize.</summary>
-    public event EventHandler? Changed;
-
     public static SnowflakeSettings CreateDefault() => new();
 
     public double Diameter
@@ -136,25 +126,7 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
     public int Seed
     {
         get => _seed;
-        set
-        {
-            int clamped = Math.Clamp(value, ParameterRanges.MinSeed, ParameterRanges.MaxSeed);
-            if (_seed == clamped)
-                return;
-            _seed = clamped;
-            Notify();
-        }
-    }
-
-    public void BeginUpdate() => _batch++;
-
-    public void EndUpdate()
-    {
-        if (_batch == 0)
-            return;
-        _batch--;
-        if (_batch == 0)
-            Changed?.Invoke(this, EventArgs.Empty);
+        set => Set(ref _seed, value, ParameterRanges.MinSeed, ParameterRanges.MaxSeed);
     }
 
     public SnowflakeSettings Clone()
@@ -253,31 +225,5 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         Variation = ParameterRanges.DefaultVariation;
         Seed = ParameterRanges.DefaultSeed;
         EndUpdate();
-    }
-
-    private static double Lerp(Random random, double min, double max) => min + (max - min) * random.NextDouble();
-
-    private bool Set(ref double field, double value, double min, double max, double step = 0, [CallerMemberName] string? name = null)
-    {
-        if (!double.IsFinite(value))
-            return false;
-
-        double snapped = Math.Clamp(value, min, max);
-        if (step > 0)
-            snapped = Math.Clamp(Math.Round(snapped / step) * step, min, max);
-
-        if (field.Equals(snapped))
-            return false;
-
-        field = snapped;
-        Notify(name);
-        return true;
-    }
-
-    private void Notify([CallerMemberName] string? name = null)
-    {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-        if (_batch == 0)
-            Changed?.Invoke(this, EventArgs.Empty);
     }
 }

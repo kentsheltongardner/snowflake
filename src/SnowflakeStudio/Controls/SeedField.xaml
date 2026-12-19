@@ -1,0 +1,34 @@
+<UserControl x:Class="SnowflakeStudio.Controls.SeedField"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Background="Transparent"
+             Margin="0,4,0,12">
+  <Grid MinHeight="28">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="136"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
+    <TextBlock Text="Seed" VerticalAlignment="Center" Foreground="#D5E6F0" FontSize="12.5"/>
+    <TextBox x:Name="SeedBox"
+             Grid.Column="1"
+             Margin="8,0"
+             Style="{StaticResource NumberBox}"
+             MaxLength="9"
+             GotKeyboardFocus="OnSeedGotFocus"
+             LostKeyboardFocus="OnSeedLostFocus"
+             KeyDown="OnSeedKeyDown"/>
+    <Button Grid.Column="2"
+            Content="Shuffle"
+            Style="{StaticResource BaseButton}"
+            Padding="10,5"
+            Click="OnShuffle"
+            ToolTip="{Binding ShuffleToolTip, ElementName=Root}"/>
+    <ToggleButton Grid.Column="3"
+                  Style="{StaticResource LockToggle}"
+                  IsChecked="{Binding IsLocked, ElementName=Root, Mode=TwoWay}"
+                  ToolTip="Lock the seed so Randomize and Shuffle leave it alone. You can still edit it."/>
+  </Grid>
+</UserControl>

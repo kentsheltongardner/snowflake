@@ -18,7 +18,7 @@ public sealed class SnowflakeView : FrameworkElement
 
     private readonly (double X, double Y, double Radius, Brush Brush)[] _stars;
     private Outline? _outline;
-    private int _seed = ParameterRanges.DefaultSeed;
+    private string _caption = string.Empty;
 
     static SnowflakeView()
     {
@@ -77,10 +77,11 @@ public sealed class SnowflakeView : FrameworkElement
     }
 
     /// <summary>Draws <paramref name="outline"/>, the same merged shape that export extrudes.</summary>
-    public void Show(Outline? outline, int seed)
+    /// <param name="caption">Short text for the top-right corner, such as the seed or growth progress.</param>
+    public void Show(Outline? outline, string caption)
     {
         _outline = outline;
-        _seed = seed;
+        _caption = caption ?? string.Empty;
         InvalidateVisual();
     }
 
@@ -96,8 +97,8 @@ public sealed class SnowflakeView : FrameworkElement
         foreach (var star in _stars)
             context.DrawEllipse(star.Brush, null, new Point(star.X * width, star.Y * height), star.Radius, star.Radius);
 
-        var seed = Format($"Seed {_seed}", 12.5, MutedBrush);
-        context.DrawText(seed, new Point(width - seed.Width - 16, 14));
+        var caption = Format(_caption, 12.5, MutedBrush);
+        context.DrawText(caption, new Point(width - caption.Width - 16, 14));
 
         if (_outline == null || _outline.IsEmpty)
             return;

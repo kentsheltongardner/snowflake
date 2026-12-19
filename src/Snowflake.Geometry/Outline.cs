@@ -112,6 +112,9 @@ public sealed class Outline
         return kept.Count == Paths.Count ? this : new Outline(kept);
     }
 
+    /// <summary>Merges loops already on the integer grid; overlaps and wrong windings are resolved by the union.</summary>
+    internal static Outline FromPaths(Paths64 paths) => new(Clipper.Union(paths, FillRule.NonZero));
+
     internal static Point64 ToGrid(Vec2 point)
         => new(Math.Round(point.X * GridScale), Math.Round(point.Y * GridScale));
 

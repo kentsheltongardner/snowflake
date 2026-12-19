@@ -2,6 +2,13 @@
 
 Snowflake Studio designs a symmetrical snowflake and writes it out as a binary STL you can 3D print. The plan view on the left fills the window with the pattern and updates as you change the shape. Major diameter and thickness are export settings in millimeters. They set the printed size and do not resize the preview. The other controls describe the shape as fractions of the radius, so the exported part scales without a redesign. The one exception is **Smallest feature**: it is in millimeters, so a flake printed very small keeps fewer, sturdier branches, and the preview shows exactly that.
 
+There are two ways to make a flake, one per tab at the top of the control panel:
+
+- **Construct** lays the flake out from arms, branches, twigs, and plates. It is quick to steer and always tidy.
+- **Grow** simulates water vapor freezing onto a seed crystal in a cloud, cell by cell, and prints whatever grows. You set the air the crystal falls through rather than its shape, so the results are more varied and look like flakes photographed in nature: plates, sectored plates, ferns, and plates that sprouted arms when the air turned wetter. See [Growing a crystal](#growing-a-crystal).
+
+Each tab keeps its own design. Randomize, Reset, Save, and Export act on the tab in front.
+
 The flake is a solid extrusion of the white region in the preview. It lies flat on the build plate: centered on X and Y, with its base on Z = 0.
 
 ## Requirements
@@ -52,7 +59,7 @@ The right side is the control panel.
 - **Randomize** picks a new seed and a new shape. Ctrl+R does the same thing. The lock at the end of a row keeps that value. Diameter, thickness, and smallest feature start locked, because they describe your print and your printer rather than the pattern. Unlock one if Randomize should change it. A lock does not stop you from editing the value yourself.
 - **Shuffle**, next to the seed, changes only the seed. It does nothing while the seed is locked. The pattern changes when **Variation** is above zero.
 - **Reset** restores every value, including the seed, to its default. Locks stay as you set them.
-- **Save design…** (Ctrl+S) writes every value, including diameter, thickness, and seed, to a `.snowflake` file. **Load design…** (Ctrl+O) restores them. Locks are not part of a design and stay as they are. The file is small, readable JSON; values it leaves out keep their defaults and out-of-range values are clamped.
+- **Save design…** (Ctrl+S) writes every value of the tab in front, including diameter, thickness, and seed, to a `.snowflake` file. **Load design…** (Ctrl+O) restores them and switches to the tab that made the file. Locks are not part of a design and stay as they are. The file is small, readable JSON; values it leaves out keep their defaults and out-of-range values are clamped. Constructed designs are written as version 1, exactly as before, so older copies of the app still open them. Grown designs are version 2, carry `"method": "grow"`, and store each of the three airs.
 - **Export STL…** (Ctrl+E) asks for a file name and writes a binary STL using the diameter and thickness currently on the sliders.
 
 If the window is short, the control list scrolls. Export stays pinned at the bottom.
@@ -84,6 +91,36 @@ There are always six arms and every branch leaves its parent at 60°, as in real
 
 Branch controls dim when they would have no effect (no branches, or twigs while detail is 1).
 
+## Growing a crystal
+
+The Grow tab runs the snow crystal model of Gravner and Griffeath (*Modeling snow crystal growth II*, Physical Review E 79, 2009) on a hexagonal grid. Each cell holds water vapor, a thin quasi-liquid surface layer, and ice. Every step, vapor diffuses between neighbors, some of it settles on the crystal's surface, and a surface cell freezes onto the crystal once it has gathered enough. Tips poke out into fresher air and gather vapor faster than faces do, which is what makes arms branch; a high freezing threshold at tips holds them back and grows flat plates instead. The crystal grows until it reaches 90% of the grid, in anything from a few hundred steps for wet branching air to tens of thousands for slow plate air, and the preview shows it spreading as it grows.
+
+Only one twelfth of the grid is simulated and the rest is mirrored, so the crystal is always symmetrical, just as Construct's flakes are.
+
+The grown cells are traced into an exact outline and made printable at the export size: parts thinner than **Smallest feature** are thickened, gaps narrower than it are closed, holes narrower than twice it are filled, and any loose fragment is dropped. The preview shows the printable outline, and export extrudes that same outline.
+
+| Control | What it does |
+| --- | --- |
+| Major diameter, Thickness, Smallest feature | Print size and printer limits, as in Construct. Changing them does not regrow the crystal. |
+| Humidity (ρ) | Vapor in the first air. Wetter air grows faster and branches more. |
+| Faceting (β) | How much vapor a tip needs before it freezes. Above the *plate line* the crystal grows as a flat hexagonal plate; below it, the corners race ahead as arms, broad just under the line and fine ferns well under it. The line rises with humidity and falls as surface melting rises: at surface melting 0.05 it is about 0.68 + 1.73 × humidity. |
+| Air changes | 0, 1, or 2. A real flake falls through layers of different air, and each leaves its mark. The crystal starts in the first air and may move into a second, then a third. |
+| Change span | How gradually each change happens. Small values leave a crisp boundary between two forms. |
+| Second air, Third air: Arrives at, Humidity, Faceting | When each air arrives (0 = at once, 1 = at the end) and what it is like. A plate air late in growth puts plate tips on the arms; a branching air after a plate center sprouts arms. Rows of an air the crystal never reaches dim. |
+| Notch fill (α), Notch dryness (θ) | How readily a notch between two frozen sides fills in. They decide whether arms grow solid or ridged. |
+| Freezing (κ) | Share of arriving vapor that turns straight to ice. High values slow and can stall growth, especially with strong surface melting. |
+| Surface melting (μ), Ice melting (γ) | Evaporation back into the air. Higher surface melting gives crisper, finer arms and slows growth; under about 0.04 most crystals grow as fat stars or plain plates. |
+| Detail | Grid radius in cells. More cells grow a finer, more intricate crystal and take longer; fewer grow a bolder, simpler one. |
+| Noise (σ), Seed | Random flicker in the vapor, which makes side branches irregular. The seed matters only while noise is above zero. |
+
+The surface rates span orders of magnitude, so their sliders are logarithmic.
+
+**Randomize** composes a history rather than drawing each value on its own. It picks how many times the air changes (none for one in five crystals, once or twice otherwise), then whether each air grows a plate or branches, mostly alternating the way real flakes do: plate centers that sprout arms, arms that end in plate tips, arms with a plate band partway out, stellar plates whose arms turn to ferns. Each air's faceting is then placed relative to the plate line for its own humidity and the drawn surface melting, so each air grows the form it was picked for. A plate air comes first only briefly and last only near the end, because a long plate air fills everything in to a plain hexagon. Detail varies too, from bold 60-cell crystals to intricate 130-cell ones; lock it to keep one level of detail.
+
+These rules were tuned by mapping the model over humidity and faceting at several surface rates, then growing and measuring several hundred random crystals: none stall, about 1–2% fill in to a plain hexagon, and the printed fill spreads from lace-like ferns to solid stellar plates. A typical crystal grows in under a second.
+
+If the caption says the crystal stopped early, the air was too dry or the melting too strong for it to reach the edge. Raise humidity or lower freezing and melting.
+
 ## Export and print
 
 The STL is binary, in millimeters. The 80-byte header records the diameter, thickness, and seed, and it does not start with the word `solid` (that prefix makes some tools misread a binary file as ASCII).
@@ -112,13 +149,12 @@ The generator follows how a stellar dendrite snow crystal grows, and Randomize r
 
 Every bar and plate is then merged into one outline with Clipper2, which works on an exact integer grid. The preview draws that outline, and export triangulates and extrudes the same outline, so the STL matches the preview exactly. (Tessellating the overlapping bars directly in floating point dropped and duplicated slivers where bars met.)
 
-Every bar and plate is then merged into one outline with Clipper2, which works on an exact integer grid. The preview draws that outline, and export triangulates and extrudes the same outline, so the STL matches the preview exactly. (Tessellating the overlapping bars directly in floating point dropped and duplicated slivers where bars met.)
-
 ## Project layout
 
 ```
 SnowflakeStudio.slnx
 src/Snowflake.Geometry/     Pattern, mesh, and STL writer. No UI.
+src/Snowflake.Geometry/Growth/   Crystal growth simulation and its printable outline.
 src/SnowflakeStudio/        WPF window, sliders, and plan view.
 tests/Snowflake.Geometry.Tests/
 ```
@@ -129,4 +165,4 @@ tests/Snowflake.Geometry.Tests/
 dotnet test
 ```
 
-The tests cover closed meshes, the printed diameter and thickness, rotational and mirror symmetry, seed stability, the STL header, saved designs, and that the exported top face covers exactly the shapes the preview draws. Randomized flakes at 40, 80, and 150 mm are checked to be one connected piece with no bar thinner than the smallest feature and no hole too small to print.
+The tests cover closed meshes, the printed diameter and thickness, rotational and mirror symmetry, seed stability, the STL header, saved designs, and that the exported top face covers exactly the shapes the preview draws. Randomized flakes at 40, 80, and 150 mm are checked to be one connected piece with no bar thinner than the smallest feature and no hole too small to print. Grown crystals are checked for lattice bookkeeping, repeatable growth, exact mirror symmetry, the order of the air changes, a spread of random forms with no stalls, printable random crystals, a watertight STL at the requested size, and saving and opening in the Grow tab.
