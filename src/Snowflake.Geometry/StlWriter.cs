@@ -11,6 +11,13 @@ public static class StlWriter
             $"SnowflakeStudio diameter {settings.Diameter:0.00} mm thickness {settings.Thickness:0.00} mm seed {settings.Seed}");
     }
 
+    public static string HeaderFor(Growth.GrowthSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return FormattableString.Invariant(
+            $"SnowflakeStudio grown diameter {settings.Diameter:0.00} mm thickness {settings.Thickness:0.00} mm seed {settings.Seed}");
+    }
+
     public static void Write(string path, Mesh3D mesh, string header)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);

@@ -223,6 +223,65 @@
       </Setter>
     </Style>
 
+    <!-- Editor tabs: a two-segment switch above each tab's own controls. -->
+    <Style x:Key="ModeTabs" TargetType="TabControl">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabControl">
+            <DockPanel>
+              <Border DockPanel.Dock="Top"
+                      Background="#0A1620"
+                      BorderBrush="#173044"
+                      BorderThickness="1"
+                      CornerRadius="9"
+                      Padding="3"
+                      Margin="0,12,0,4">
+                <UniformGrid Rows="1" IsItemsHost="True"/>
+              </Border>
+              <ContentPresenter ContentSource="SelectedContent"/>
+            </DockPanel>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="ModeTab" TargetType="TabItem">
+      <Setter Property="Foreground" Value="#93AEC0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusVisual}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TabItem">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="7" Padding="10,6">
+              <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#132838"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#1D3D52"/>
+                <Setter Property="Foreground" Value="#F4FBFF"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SectionNote" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#93AEC0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="LineHeight" Value="17"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+
     <Style x:Key="SectionLabel" TargetType="TextBlock">
       <Setter Property="Foreground" Value="#8FDBFF"/>
       <Setter Property="FontSize" Value="11"/>

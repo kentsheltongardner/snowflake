@@ -4,6 +4,7 @@
         xmlns:controls="clr-namespace:SnowflakeStudio.Controls"
         xmlns:views="clr-namespace:SnowflakeStudio.Views"
         xmlns:geo="clr-namespace:Snowflake.Geometry;assembly=Snowflake.Geometry"
+        xmlns:growth="clr-namespace:Snowflake.Geometry.Growth;assembly=Snowflake.Geometry"
         Title="Snowflake Studio"
         Width="1280"
         Height="860"
@@ -37,7 +38,7 @@
                      Foreground="#93AEC0"
                      FontSize="12.5"
                      LineHeight="18"
-                     Text="Design a symmetrical snowflake. The preview fills the view. Diameter and thickness are used only when you export."/>
+                     Text="Construct a snowflake from arms and branches, or grow one by simulating how ice crystals form in a cloud. Each tab keeps its own design."/>
         </StackPanel>
 
         <Border DockPanel.Dock="Bottom" BorderBrush="#173044" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,12,0,0">
@@ -53,12 +54,24 @@
                       Style="{StaticResource BaseButton}"
                       Margin="0,0,6,0"
                       Click="OnRandomize"
-                      ToolTip="New pattern. Locked values stay put. Diameter and thickness start locked. Ctrl+R."/>
+                      ToolTip="New pattern. Locked values stay put. Diameter, thickness, and smallest feature start locked. Ctrl+R."/>
               <Button Content="Reset"
                       Style="{StaticResource BaseButton}"
                       Margin="6,0,0,0"
                       Click="OnReset"
                       ToolTip="Put every value back to its default. Locks stay as they are."/>
+            </UniformGrid>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+              <Button Content="Save design…"
+                      Style="{StaticResource BaseButton}"
+                      Margin="0,0,6,0"
+                      Click="OnSaveDesign"
+                      ToolTip="Save every value, including the seed, to a .snowflake file. Ctrl+S."/>
+              <Button Content="Load design…"
+                      Style="{StaticResource BaseButton}"
+                      Margin="6,0,0,0"
+                      Click="OnLoadDesign"
+                      ToolTip="Open a .snowflake file and restore its values. Locks stay as they are. Ctrl+O."/>
             </UniformGrid>
             <Button x:Name="ExportButton"
                     Content="Export STL…"
@@ -72,154 +85,340 @@
                        FontSize="12"
                        LineHeight="17"
                        MinHeight="34"
-                       Text="Ctrl+R randomizes the pattern. Ctrl+E exports an STL."/>
+                       Text="Ctrl+R randomizes the pattern. Ctrl+S saves the design, Ctrl+O loads one. Ctrl+E exports an STL."/>
           </StackPanel>
         </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Background="Transparent"
-                      Padding="0,4,8,0">
-          <StackPanel>
-            <TextBlock Text="EXPORT" Style="{StaticResource SectionLabel}" Margin="0,8,0,8"/>
-            <TextBlock TextWrapping="Wrap"
-                       Foreground="#93AEC0"
-                       FontSize="12"
-                       LineHeight="17"
-                       Margin="0,0,0,8"
-                       Text="Major diameter and thickness are the printed size in millimeters. They are applied to the STL and do not change the preview."/>
-            <controls:SliderField x:Name="DiameterField"
-                                  IsLocked="True"
-                                  Label="Major diameter"
-                                  Suffix="mm"
-                                  Format="0.0"
-                                  Minimum="{x:Static geo:ParameterRanges.MinDiameter}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxDiameter}"
-                                  Value="{Binding Diameter, Mode=TwoWay}"
-                                  ToolTip="Tip-to-tip size of the exported STL, in millimeters. The preview stays fitted to the window."/>
-            <controls:SliderField x:Name="ThicknessField"
-                                  IsLocked="True"
-                                  Label="Thickness"
-                                  Suffix="mm"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinThickness}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxThickness}"
-                                  Value="{Binding Thickness, Mode=TwoWay}"
-                                  ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
+        <TabControl x:Name="ModeTabs" Style="{StaticResource ModeTabs}" SelectionChanged="OnModeChanged">
+          <TabItem Header="Construct" Style="{StaticResource ModeTab}"
+                   ToolTip="Lay out a snowflake from arms, branches, and plates.">
+            <ScrollViewer x:Name="ConstructPanel"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Background="Transparent"
+                          Padding="0,4,8,0">
+              <StackPanel>
+                <TextBlock Text="EXPORT" Style="{StaticResource SectionLabel}" Margin="0,8,0,8"/>
+                <TextBlock TextWrapping="Wrap"
+                           Foreground="#93AEC0"
+                           FontSize="12"
+                           LineHeight="17"
+                           Margin="0,0,0,8"
+                           Text="Major diameter and thickness are the printed size in millimeters. Smallest feature is the narrowest bar or gap your printer makes cleanly; the pattern never goes below it."/>
+                <controls:SliderField x:Name="DiameterField"
+                                      IsLocked="True"
+                                      Label="Major diameter"
+                                      Suffix="mm"
+                                      Format="0.0"
+                                      Minimum="{x:Static geo:ParameterRanges.MinDiameter}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxDiameter}"
+                                      Value="{Binding Diameter, Mode=TwoWay}"
+                                      ToolTip="Tip-to-tip size of the exported STL, in millimeters. The preview stays fitted to the window."/>
+                <controls:SliderField x:Name="ThicknessField"
+                                      IsLocked="True"
+                                      Label="Thickness"
+                                      Suffix="mm"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinThickness}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxThickness}"
+                                      Value="{Binding Thickness, Mode=TwoWay}"
+                                      ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
+                <controls:SliderField x:Name="MinFeatureField"
+                                      IsLocked="True"
+                                      Label="Smallest feature"
+                                      Suffix="mm"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinMinFeature}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxMinFeature}"
+                                      Value="{Binding MinFeature, Mode=TwoWay}"
+                                      ToolTip="Narrowest bar and narrowest gap your printer makes cleanly, in millimeters. About twice the nozzle width works well. Bars are never thinner and gaps never narrower than this at the export diameter, so small flakes come out simpler."/>
+    
+                <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="HubField"
+                                      Label="Hub size"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinHub}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxHub}"
+                                      Value="{Binding HubSize, Mode=TwoWay}"
+                                      ToolTip="Size of the center plate, relative to the radius."/>
+                <controls:SliderField x:Name="ArmWidthField"
+                                      Label="Arm width"
+                                      Format="0.000"
+                                      Minimum="{x:Static geo:ParameterRanges.MinArmWidth}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxArmWidth}"
+                                      Value="{Binding ArmWidth, Mode=TwoWay}"
+                                      ToolTip="Width of each main arm, relative to the radius."/>
+                <controls:SliderField x:Name="ArmTaperField"
+                                      Label="Arm taper"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinTaper}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxTaper}"
+                                      Value="{Binding ArmTaper, Mode=TwoWay}"
+                                      ToolTip="Biases later arm segments narrower. Each segment still has its own width."/>
+    
+                <TextBlock Text="BRANCHES" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="LevelsField"
+                                      Label="Detail"
+                                      Format="0"
+                                      Tick="1"
+                                      Minimum="{x:Static geo:ParameterRanges.MinLevels}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxLevels}"
+                                      Value="{Binding Levels, Mode=TwoWay}"
+                                      ToolTip="1 draws side branches only. 2 sprouts twigs from the joints on those branches. 3 sprouts another row from the twig joints."/>
+                <controls:SliderField x:Name="BranchRowsField"
+                                      Label="Branches per side"
+                                      Format="0"
+                                      Tick="1"
+                                      Minimum="{x:Static geo:ParameterRanges.MinBranchRows}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxBranchRows}"
+                                      Value="{Binding BranchRows, Mode=TwoWay}"
+                                      ToolTip="Side branches on each side of an arm. Zero leaves bare arms."/>
+                <controls:SliderField x:Name="BranchLengthField"
+                                      Label="Branch length"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinBranchLength}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxBranchLength}"
+                                      Value="{Binding BranchLength, Mode=TwoWay}"
+                                      ToolTip="How far side branches reach, split across their segments. They stop at the major diameter."/>
+                <controls:SliderField x:Name="BranchWidthField"
+                                      Label="Branch width"
+                                      Format="0.000"
+                                      Minimum="{x:Static geo:ParameterRanges.MinBranchWidth}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxBranchWidth}"
+                                      Value="{Binding BranchWidth, Mode=TwoWay}"
+                                      ToolTip="Nominal width of a branch segment, relative to the radius. The segment beside it picks its own width."/>
+                <controls:SliderField x:Name="BranchTaperField"
+                                      Label="Branch taper"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinBranchTaper}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxBranchTaper}"
+                                      Value="{Binding BranchTaper, Mode=TwoWay}"
+                                      ToolTip="Biases later segments of a branch narrower. Neighboring segments do not copy each other's width."/>
+                <controls:SliderField x:Name="ChildScaleField"
+                                      Label="Twig scale"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinChildScale}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxChildScale}"
+                                      Value="{Binding ChildScale, Mode=TwoWay}"
+                                      ToolTip="Length of twigs relative to the branch they grow from. Used when detail is 2 or 3."/>
+    
+                <TextBlock Text="PATTERN" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="CenterPlateField"
+                                      Label="Center plate"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinCenterPlate}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxCenterPlate}"
+                                      Value="{Binding CenterPlate, Mode=TwoWay}"
+                                      ToolTip="A second hexagonal plate over the hub, turned so a point sits on each arm. Zero turns it off."/>
+                <controls:SliderField x:Name="LaceField"
+                                      Label="Lace"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinLace}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxLace}"
+                                      Value="{Binding Lace, Mode=TwoWay}"
+                                      ToolTip="How often a branch that reaches halfway to the next arm fuses with its mirror image there instead of stopping short. Fused branches form rings and make the print sturdier."/>
+                <controls:SliderField x:Name="VariationField"
+                                      Label="Variation"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinVariation}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxVariation}"
+                                      Value="{Binding Variation, Mode=TwoWay}"
+                                      ToolTip="How far the seed may nudge each segment's length and width on its own. Zero keeps every arm identical and ignores the seed."/>
+                <controls:SeedField x:Name="ConstructSeed"
+                                    Seed="{Binding Seed, Mode=TwoWay}"
+                                    ShuffleToolTip="Pick a new seed. The pattern changes when variation is above zero."
+                                    Shuffled="OnConstructSeedShuffled"
+                                    ToolTip="Same seed and settings always rebuild the same snowflake."/>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
 
-            <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField x:Name="HubField"
-                                  Label="Hub size"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinHub}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxHub}"
-                                  Value="{Binding HubSize, Mode=TwoWay}"
-                                  ToolTip="Size of the center plate, relative to the radius."/>
-            <controls:SliderField x:Name="ArmWidthField"
-                                  Label="Arm width"
-                                  Format="0.000"
-                                  Minimum="{x:Static geo:ParameterRanges.MinArmWidth}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxArmWidth}"
-                                  Value="{Binding ArmWidth, Mode=TwoWay}"
-                                  ToolTip="Width of each main arm, relative to the radius."/>
-            <controls:SliderField x:Name="ArmTaperField"
-                                  Label="Arm taper"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinTaper}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxTaper}"
-                                  Value="{Binding ArmTaper, Mode=TwoWay}"
-                                  ToolTip="Biases later arm segments narrower. Each segment still has its own width."/>
+          <TabItem Header="Grow" Style="{StaticResource ModeTab}"
+                   ToolTip="Grow a crystal by simulating water vapor freezing onto it, as in a cloud.">
+            <ScrollViewer x:Name="GrowPanel"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Background="Transparent"
+                          Padding="0,4,8,0">
+              <StackPanel>
+                <TextBlock Text="EXPORT" Style="{StaticResource SectionLabel}" Margin="0,8,0,8"/>
+                <TextBlock Style="{StaticResource SectionNote}"
+                           Text="Printed size in millimeters. Parts of the crystal finer than the smallest feature are thickened and narrow gaps are closed, so the preview shows what will print."/>
+                <controls:SliderField x:Name="GrowDiameterField"
+                                      IsLocked="True"
+                                      Label="Major diameter"
+                                      Suffix="mm"
+                                      Format="0.0"
+                                      Minimum="{x:Static geo:ParameterRanges.MinDiameter}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxDiameter}"
+                                      Value="{Binding Diameter, Mode=TwoWay}"
+                                      ToolTip="Tip-to-tip size of the exported STL, in millimeters. Changing it does not regrow the crystal, only how much fine detail survives."/>
+                <controls:SliderField x:Name="GrowThicknessField"
+                                      IsLocked="True"
+                                      Label="Thickness"
+                                      Suffix="mm"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinThickness}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxThickness}"
+                                      Value="{Binding Thickness, Mode=TwoWay}"
+                                      ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
+                <controls:SliderField x:Name="GrowMinFeatureField"
+                                      IsLocked="True"
+                                      Label="Smallest feature"
+                                      Suffix="mm"
+                                      Format="0.00"
+                                      Minimum="{x:Static geo:ParameterRanges.MinMinFeature}"
+                                      Maximum="{x:Static geo:ParameterRanges.MaxMinFeature}"
+                                      Value="{Binding MinFeature, Mode=TwoWay}"
+                                      ToolTip="Narrowest bar and gap your printer makes cleanly, in millimeters. Thinner parts of the crystal are thickened to this, narrower gaps are closed, and tiny holes are filled."/>
 
-            <TextBlock Text="BRANCHES" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField x:Name="LevelsField"
-                                  Label="Detail"
-                                  Format="0"
-                                  Tick="1"
-                                  Minimum="{x:Static geo:ParameterRanges.MinLevels}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxLevels}"
-                                  Value="{Binding Levels, Mode=TwoWay}"
-                                  ToolTip="1 draws side branches only. 2 sprouts twigs from the joints on those branches. 3 sprouts another row from the twig joints."/>
-            <controls:SliderField x:Name="BranchRowsField"
-                                  Label="Branches per side"
-                                  Format="0"
-                                  Tick="1"
-                                  Minimum="{x:Static geo:ParameterRanges.MinBranchRows}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchRows}"
-                                  Value="{Binding BranchRows, Mode=TwoWay}"
-                                  ToolTip="Side branches on each side of an arm. Zero leaves bare arms."/>
-            <controls:SliderField x:Name="BranchLengthField"
-                                  Label="Branch length"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinBranchLength}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchLength}"
-                                  Value="{Binding BranchLength, Mode=TwoWay}"
-                                  ToolTip="How far side branches reach, split across their segments. They stop at the major diameter."/>
-            <controls:SliderField x:Name="BranchWidthField"
-                                  Label="Branch width"
-                                  Format="0.000"
-                                  Minimum="{x:Static geo:ParameterRanges.MinBranchWidth}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchWidth}"
-                                  Value="{Binding BranchWidth, Mode=TwoWay}"
-                                  ToolTip="Nominal width of a branch segment, relative to the radius. The segment beside it picks its own width."/>
-            <controls:SliderField x:Name="BranchTaperField"
-                                  Label="Branch taper"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinBranchTaper}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxBranchTaper}"
-                                  Value="{Binding BranchTaper, Mode=TwoWay}"
-                                  ToolTip="Biases later segments of a branch narrower. Neighboring segments do not copy each other's width."/>
-            <controls:SliderField x:Name="ChildScaleField"
-                                  Label="Twig scale"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinChildScale}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxChildScale}"
-                                  Value="{Binding ChildScale, Mode=TwoWay}"
-                                  ToolTip="Length of twigs relative to the branch they grow from. Used when detail is 2 or 3."/>
+                <TextBlock Text="AIR" Style="{StaticResource SectionLabel}"/>
+                <TextBlock Style="{StaticResource SectionNote}"
+                           Text="A real flake falls through layers of different air, and each layer leaves its mark: a plate center, arms, plate tips, arms again. The crystal starts in the first air and may pass through a second and a third."/>
+                <controls:SliderField x:Name="HumidityField"
+                                      Label="Humidity"
+                                      Format="0.000"
+                                      Minimum="{x:Static growth:GrowthRanges.MinHumidity}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxHumidity}"
+                                      Value="{Binding Humidity, Mode=TwoWay}"
+                                      ToolTip="Water vapor in the first air (ρ). More vapor grows faster and branches more; drier air grows compact plates."/>
+                <controls:SliderField x:Name="FacetingField"
+                                      Label="Faceting"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinFaceting}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxFaceting}"
+                                      Value="{Binding Faceting, Mode=TwoWay}"
+                                      ToolTip="How much vapor a tip or edge must gather before it freezes, in the first air (β). Above a line that rises with humidity and falls as surface melting rises, the crystal grows as a flat plate; below it, the six corners race ahead as arms. Just under the line gives broad arms, well under gives fine ferns."/>
+                <controls:SliderField x:Name="AirChangesField"
+                                      Label="Air changes"
+                                      Format="0"
+                                      Tick="1"
+                                      Minimum="{x:Static growth:GrowthRanges.MinAirChanges}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxAirChanges}"
+                                      Value="{Binding AirChanges, Mode=TwoWay}"
+                                      ToolTip="How many times the air changes as the crystal grows. 0 keeps the first air throughout. 1 moves into the second air. 2 moves into the second and then the third."/>
+                <controls:SliderField x:Name="ChangeSpanField"
+                                      Label="Change span"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinChangeSpan}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxChangeSpan}"
+                                      Value="{Binding ChangeSpan, Mode=TwoWay}"
+                                      ToolTip="How gradually each change happens, as a share of the growth. Small values are sudden and leave a crisp boundary between the two forms."/>
 
-            <TextBlock Text="PATTERN" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField x:Name="CrystalsField"
-                                  Label="Crystals"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinCrystals}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxCrystals}"
-                                  Value="{Binding Crystals, Mode=TwoWay}"
-                                  ToolTip="Hexagonal plates at the center and along the arms. Zero turns them off."/>
-            <controls:SliderField x:Name="VariationField"
-                                  Label="Variation"
-                                  Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinVariation}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxVariation}"
-                                  Value="{Binding Variation, Mode=TwoWay}"
-                                  ToolTip="How far the seed may nudge each segment's length and width on its own. Zero keeps every arm identical and ignores the seed."/>
-            <Grid Margin="0,4,0,12" MinHeight="28" ToolTip="Same seed and settings always rebuild the same snowflake.">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="136"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-              </Grid.ColumnDefinitions>
-              <TextBlock Text="Seed" VerticalAlignment="Center" Foreground="#D5E6F0" FontSize="12.5"/>
-              <TextBox x:Name="SeedBox"
-                       Grid.Column="1"
-                       Margin="8,0"
-                       Style="{StaticResource NumberBox}"
-                       MaxLength="9"
-                       GotKeyboardFocus="OnSeedGotFocus"
-                       LostKeyboardFocus="OnSeedLostFocus"
-                       KeyDown="OnSeedKeyDown"/>
-              <Button Grid.Column="2"
-                      Content="Shuffle"
-                      Style="{StaticResource BaseButton}"
-                      Padding="10,5"
-                      Click="OnShuffleSeed"
-                      ToolTip="Pick a new seed. The pattern changes when variation is above zero."/>
-              <ToggleButton x:Name="SeedLock"
-                            Grid.Column="3"
-                            Style="{StaticResource LockToggle}"
-                            ToolTip="Lock the seed so Randomize and Shuffle leave it alone. You can still edit it."/>
-            </Grid>
-          </StackPanel>
-        </ScrollViewer>
+                <TextBlock Text="SECOND AIR" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="SecondAtField"
+                                      Label="Arrives at"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinChangeAt}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxChangeAt}"
+                                      Value="{Binding SecondAt, Mode=TwoWay}"
+                                      ToolTip="How far the crystal has grown when it reaches the second air, from 0 (at once) to 1 (at the end). A plate air holds the tips back, so growth seems to pause while the faces fill in."/>
+                <controls:SliderField x:Name="SecondHumidityField"
+                                      Label="Humidity"
+                                      Format="0.000"
+                                      Minimum="{x:Static growth:GrowthRanges.MinHumidity}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxHumidity}"
+                                      Value="{Binding SecondHumidity, Mode=TwoWay}"
+                                      ToolTip="Water vapor in the second air."/>
+                <controls:SliderField x:Name="SecondFacetingField"
+                                      Label="Faceting"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinFaceting}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxFaceting}"
+                                      Value="{Binding SecondFaceting, Mode=TwoWay}"
+                                      ToolTip="Faceting in the second air. Just over the plate line late in growth puts plate tips on the arms; under it after a plate center sprouts arms."/>
+
+                <TextBlock Text="THIRD AIR" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="ThirdAtField"
+                                      Label="Arrives at"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinChangeAt}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxChangeAt}"
+                                      Value="{Binding ThirdAt, Mode=TwoWay}"
+                                      ToolTip="How far the crystal has grown when it reaches the third air. If set before the second air arrives, both arrive together."/>
+                <controls:SliderField x:Name="ThirdHumidityField"
+                                      Label="Humidity"
+                                      Format="0.000"
+                                      Minimum="{x:Static growth:GrowthRanges.MinHumidity}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxHumidity}"
+                                      Value="{Binding ThirdHumidity, Mode=TwoWay}"
+                                      ToolTip="Water vapor in the third air."/>
+                <controls:SliderField x:Name="ThirdFacetingField"
+                                      Label="Faceting"
+                                      Format="0.00"
+                                      Minimum="{x:Static growth:GrowthRanges.MinFaceting}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxFaceting}"
+                                      Value="{Binding ThirdFaceting, Mode=TwoWay}"
+                                      ToolTip="Faceting in the third air."/>
+
+                <TextBlock Text="SURFACE" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="NotchFillField"
+                                      Label="Notch fill"
+                                      Format="0.0000"
+                                      IsLogarithmic="True"
+                                      Minimum="{x:Static growth:GrowthRanges.MinNotchFill}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxNotchFill}"
+                                      Value="{Binding NotchFill, Mode=TwoWay}"
+                                      ToolTip="How readily a notch between two frozen sides fills in where the air is dry (α). Low values fill notches easily and give smooth, solid arms; high values leave ridges and gaps."/>
+                <controls:SliderField x:Name="NotchDrynessField"
+                                      Label="Notch dryness"
+                                      Format="0.0000"
+                                      IsLogarithmic="True"
+                                      Minimum="{x:Static growth:GrowthRanges.MinNotchDryness}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxNotchDryness}"
+                                      Value="{Binding NotchDryness, Mode=TwoWay}"
+                                      ToolTip="How dry the air near a notch must be for notch fill to apply (θ). Higher values let more notches fill, which favors plates."/>
+                <controls:SliderField x:Name="FreezingField"
+                                      Label="Freezing"
+                                      Format="0.0000"
+                                      IsLogarithmic="True"
+                                      Minimum="{x:Static growth:GrowthRanges.MinFreezing}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxFreezing}"
+                                      Value="{Binding Freezing, Mode=TwoWay}"
+                                      ToolTip="Share of vapor reaching the surface that freezes straight to ice (κ) rather than joining the liquid-like surface layer. High values slow growth and can stall it."/>
+                <controls:SliderField x:Name="SurfaceMeltingField"
+                                      Label="Surface melting"
+                                      Format="0.0000"
+                                      IsLogarithmic="True"
+                                      Minimum="{x:Static growth:GrowthRanges.MinSurfaceMelting}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxSurfaceMelting}"
+                                      Value="{Binding SurfaceMelting, Mode=TwoWay}"
+                                      ToolTip="Share of the surface layer that evaporates back each step (μ). Higher values give crisper, finer arms and slow growth. Under about 0.04 most crystals grow as fat stars or plain plates."/>
+                <controls:SliderField x:Name="IceMeltingField"
+                                      Label="Ice melting"
+                                      Format="0.00000"
+                                      IsLogarithmic="True"
+                                      Minimum="{x:Static growth:GrowthRanges.MinIceMelting}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxIceMelting}"
+                                      Value="{Binding IceMelting, Mode=TwoWay}"
+                                      ToolTip="Share of not-yet-attached surface ice that evaporates back each step (γ)."/>
+
+                <TextBlock Text="SIMULATION" Style="{StaticResource SectionLabel}"/>
+                <controls:SliderField x:Name="ResolutionField"
+                                      Label="Detail"
+                                      Suffix="cells"
+                                      Format="0"
+                                      Tick="10"
+                                      Minimum="{x:Static growth:GrowthRanges.MinResolution}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxResolution}"
+                                      Value="{Binding Resolution, Mode=TwoWay}"
+                                      ToolTip="Lattice radius in cells. More cells grow finer, more intricate crystals and take longer; fewer cells grow bolder, simpler ones. The same air grows a different crystal at a different detail, just as size changes a real flake. For small prints, fine detail merges anyway."/>
+                <controls:SliderField x:Name="NoiseField"
+                                      Label="Noise"
+                                      Format="0.000"
+                                      Minimum="{x:Static growth:GrowthRanges.MinNoise}"
+                                      Maximum="{x:Static growth:GrowthRanges.MaxNoise}"
+                                      Value="{Binding Noise, Mode=TwoWay}"
+                                      ToolTip="Random flicker in the vapor, as a share of it (σ). It roughens edges and makes side branches irregular, like real air. Zero grows the same crystal every time and ignores the seed."/>
+                <controls:SeedField x:Name="GrowSeed"
+                                    Seed="{Binding Seed, Mode=TwoWay}"
+                                    ShuffleToolTip="Pick a new seed. The crystal changes when noise is above zero."
+                                    Shuffled="OnGrowSeedShuffled"
+                                    ToolTip="Same seed and settings always grow the same crystal."/>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
       </DockPanel>
     </Border>
   </Grid>

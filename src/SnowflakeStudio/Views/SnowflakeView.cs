@@ -17,8 +17,8 @@ public sealed class SnowflakeView : FrameworkElement
     private static readonly Typeface CaptionFace = new("Segoe UI");
 
     private readonly (double X, double Y, double Radius, Brush Brush)[] _stars;
-    private IReadOnlyList<Polygon> _polygons = [];
-    private int _seed = ParameterRanges.DefaultSeed;
+    private Outline? _outline;
+    private string _caption = string.Empty;
 
     static SnowflakeView()
     {
@@ -76,10 +76,12 @@ public sealed class SnowflakeView : FrameworkElement
         }
     }
 
-    public void Show(IReadOnlyList<Polygon> polygons, int seed)
+    /// <summary>Draws <paramref name="outline"/>, the same merged shape that export extrudes.</summary>
+    /// <param name="caption">Short text for the top-right corner, such as the seed or growth progress.</param>
+    public void Show(Outline? outline, string caption)
     {
-        _polygons = polygons ?? [];
-        _seed = seed;
+        _outline = outline;
+        _caption = caption ?? string.Empty;
         InvalidateVisual();
     }
 
@@ -95,10 +97,10 @@ public sealed class SnowflakeView : FrameworkElement
         foreach (var star in _stars)
             context.DrawEllipse(star.Brush, null, new Point(star.X * width, star.Y * height), star.Radius, star.Radius);
 
-        var seed = Format($"Seed {_seed}", 12.5, MutedBrush);
-        context.DrawText(seed, new Point(width - seed.Width - 16, 14));
+        var caption = Format(_caption, 12.5, MutedBrush);
+        context.DrawText(caption, new Point(width - caption.Width - 16, 14));
 
-        if (_polygons.Count == 0)
+        if (_outline == null || _outline.IsEmpty)
             return;
 
         // The pattern is normalized to a radius of 1. Fit that circle into the pane.
@@ -106,15 +108,16 @@ public sealed class SnowflakeView : FrameworkElement
         double radiusPx = Math.Max(1, Math.Min(width, height) / 2.0 - margin);
         double cx = width / 2.0;
         double cy = height / 2.0;
-        context.DrawGeometry(FaceBrush, null, BuildGeometry(cx, cy, radiusPx));
+        context.DrawGeometry(FaceBrush, null, BuildGeometry(_outline, cx, cy, radiusPx));
     }
 
-    private StreamGeometry BuildGeometry(double cx, double cy, double radiusPx)
+    /// <summary>Outer loops wind one way and holes the other, so the nonzero rule leaves the holes open.</summary>
+    private static StreamGeometry BuildGeometry(Outline outline, double cx, double cy, double radiusPx)
     {
         var geometry = new StreamGeometry { FillRule = FillRule.Nonzero };
         using (var sink = geometry.Open())
         {
-            foreach (var polygon in _polygons)
+            foreach (var polygon in outline.Contours)
             {
                 var points = polygon.Points;
                 if (points.Length < 3)
