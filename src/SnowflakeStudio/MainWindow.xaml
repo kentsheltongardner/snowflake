@@ -53,12 +53,24 @@
                       Style="{StaticResource BaseButton}"
                       Margin="0,0,6,0"
                       Click="OnRandomize"
-                      ToolTip="New pattern. Locked values stay put. Diameter and thickness start locked. Ctrl+R."/>
+                      ToolTip="New pattern. Locked values stay put. Diameter, thickness, and smallest feature start locked. Ctrl+R."/>
               <Button Content="Reset"
                       Style="{StaticResource BaseButton}"
                       Margin="6,0,0,0"
                       Click="OnReset"
                       ToolTip="Put every value back to its default. Locks stay as they are."/>
+            </UniformGrid>
+            <UniformGrid Columns="2" Margin="0,0,0,8">
+              <Button Content="Save design…"
+                      Style="{StaticResource BaseButton}"
+                      Margin="0,0,6,0"
+                      Click="OnSaveDesign"
+                      ToolTip="Save every value, including the seed, to a .snowflake file. Ctrl+S."/>
+              <Button Content="Load design…"
+                      Style="{StaticResource BaseButton}"
+                      Margin="6,0,0,0"
+                      Click="OnLoadDesign"
+                      ToolTip="Open a .snowflake file and restore its values. Locks stay as they are. Ctrl+O."/>
             </UniformGrid>
             <Button x:Name="ExportButton"
                     Content="Export STL…"
@@ -72,7 +84,7 @@
                        FontSize="12"
                        LineHeight="17"
                        MinHeight="34"
-                       Text="Ctrl+R randomizes the pattern. Ctrl+E exports an STL."/>
+                       Text="Ctrl+R randomizes the pattern. Ctrl+S saves the design, Ctrl+O loads one. Ctrl+E exports an STL."/>
           </StackPanel>
         </Border>
 
@@ -87,7 +99,7 @@
                        FontSize="12"
                        LineHeight="17"
                        Margin="0,0,0,8"
-                       Text="Major diameter and thickness are the printed size in millimeters. They are applied to the STL and do not change the preview."/>
+                       Text="Major diameter and thickness are the printed size in millimeters. Smallest feature is the narrowest bar or gap your printer makes cleanly; the pattern never goes below it."/>
             <controls:SliderField x:Name="DiameterField"
                                   IsLocked="True"
                                   Label="Major diameter"
@@ -106,6 +118,15 @@
                                   Maximum="{x:Static geo:ParameterRanges.MaxThickness}"
                                   Value="{Binding Thickness, Mode=TwoWay}"
                                   ToolTip="Height of the exported STL, in millimeters. The preview is a flat plan view."/>
+            <controls:SliderField x:Name="MinFeatureField"
+                                  IsLocked="True"
+                                  Label="Smallest feature"
+                                  Suffix="mm"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinMinFeature}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxMinFeature}"
+                                  Value="{Binding MinFeature, Mode=TwoWay}"
+                                  ToolTip="Narrowest bar and narrowest gap your printer makes cleanly, in millimeters. About twice the nozzle width works well. Bars are never thinner and gaps never narrower than this at the export diameter, so small flakes come out simpler."/>
 
             <TextBlock Text="ARMS" Style="{StaticResource SectionLabel}"/>
             <controls:SliderField x:Name="HubField"
@@ -177,13 +198,20 @@
                                   ToolTip="Length of twigs relative to the branch they grow from. Used when detail is 2 or 3."/>
 
             <TextBlock Text="PATTERN" Style="{StaticResource SectionLabel}"/>
-            <controls:SliderField x:Name="CrystalsField"
-                                  Label="Crystals"
+            <controls:SliderField x:Name="CenterPlateField"
+                                  Label="Center plate"
                                   Format="0.00"
-                                  Minimum="{x:Static geo:ParameterRanges.MinCrystals}"
-                                  Maximum="{x:Static geo:ParameterRanges.MaxCrystals}"
-                                  Value="{Binding Crystals, Mode=TwoWay}"
-                                  ToolTip="Hexagonal plates at the center and along the arms. Zero turns them off."/>
+                                  Minimum="{x:Static geo:ParameterRanges.MinCenterPlate}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxCenterPlate}"
+                                  Value="{Binding CenterPlate, Mode=TwoWay}"
+                                  ToolTip="A second hexagonal plate over the hub, turned so a point sits on each arm. Zero turns it off."/>
+            <controls:SliderField x:Name="LaceField"
+                                  Label="Lace"
+                                  Format="0.00"
+                                  Minimum="{x:Static geo:ParameterRanges.MinLace}"
+                                  Maximum="{x:Static geo:ParameterRanges.MaxLace}"
+                                  Value="{Binding Lace, Mode=TwoWay}"
+                                  ToolTip="How often a branch that reaches halfway to the next arm fuses with its mirror image there instead of stopping short. Fused branches form rings and make the print sturdier."/>
             <controls:SliderField x:Name="VariationField"
                                   Label="Variation"
                                   Format="0.00"

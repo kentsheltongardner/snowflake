@@ -12,7 +12,8 @@ public static class SnowflakeModel
     public static Outline BuildOutline(SnowflakeSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var outline = Outline.Union(SnowflakeBuilder.Build(settings));
+        double minFeature = settings.MinFeature / (settings.Diameter * 0.5);
+        var outline = Outline.Union(SnowflakeBuilder.Build(settings)).FillHolesNarrowerThan(minFeature);
         if (outline.IsEmpty)
             throw new InvalidOperationException("The snowflake collapsed to an empty shape.");
         return outline;

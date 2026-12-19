@@ -85,6 +85,33 @@ public sealed class Outline
         return new Outline(merged);
     }
 
+    /// <summary>
+    /// Fills every hole too small to hold a disk of diameter <paramref name="width"/>.
+    /// A printer cannot leave such a pocket open, so the preview should not show one either.
+    /// </summary>
+    public Outline FillHolesNarrowerThan(double width)
+    {
+        if (width <= 0)
+            return this;
+
+        double inset = width * 0.5 * GridScale;
+        var kept = new Paths64(Paths.Count);
+        foreach (var path in Paths)
+        {
+            if (!Clipper.IsPositive(path))
+            {
+                var hole = new Path64(path);
+                hole.Reverse();
+                if (Clipper.InflatePaths([hole], -inset, JoinType.Round, EndType.Polygon).Count == 0)
+                    continue;
+            }
+
+            kept.Add(path);
+        }
+
+        return kept.Count == Paths.Count ? this : new Outline(kept);
+    }
+
     internal static Point64 ToGrid(Vec2 point)
         => new(Math.Round(point.X * GridScale), Math.Round(point.Y * GridScale));
 

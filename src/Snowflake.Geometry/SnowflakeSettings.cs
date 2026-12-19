@@ -11,18 +11,18 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
 {
     private double _diameter = ParameterRanges.DefaultDiameter;
     private double _thickness = ParameterRanges.DefaultThickness;
-    private double _symmetry = ParameterRanges.DefaultSymmetry;
+    private double _minFeature = ParameterRanges.DefaultMinFeature;
     private double _hubSize = ParameterRanges.DefaultHub;
     private double _armWidth = ParameterRanges.DefaultArmWidth;
     private double _armTaper = ParameterRanges.DefaultArmTaper;
     private double _levels = ParameterRanges.DefaultLevels;
     private double _branchRows = ParameterRanges.DefaultBranchRows;
     private double _branchLength = ParameterRanges.DefaultBranchLength;
-    private double _branchAngle = ParameterRanges.DefaultBranchAngle;
     private double _branchWidth = ParameterRanges.DefaultBranchWidth;
     private double _branchTaper = ParameterRanges.DefaultBranchTaper;
     private double _childScale = ParameterRanges.DefaultChildScale;
-    private double _crystals = ParameterRanges.DefaultCrystals;
+    private double _centerPlate = ParameterRanges.DefaultCenterPlate;
+    private double _lace = ParameterRanges.DefaultLace;
     private double _variation = ParameterRanges.DefaultVariation;
     private int _seed = ParameterRanges.DefaultSeed;
     private int _batch;
@@ -46,13 +46,15 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         set => Set(ref _thickness, value, ParameterRanges.MinThickness, ParameterRanges.MaxThickness);
     }
 
-    public double Symmetry
+    /// <summary>
+    /// Narrowest bar and narrowest gap the printer can make, in millimeters.
+    /// The pattern never goes below it at the export diameter.
+    /// </summary>
+    public double MinFeature
     {
-        get => _symmetry;
-        set => Set(ref _symmetry, value, ParameterRanges.MinSymmetry, ParameterRanges.MaxSymmetry, 1);
+        get => _minFeature;
+        set => Set(ref _minFeature, value, ParameterRanges.MinMinFeature, ParameterRanges.MaxMinFeature);
     }
-
-    public int SymmetryCount => (int)Math.Round(_symmetry);
 
     public double HubSize
     {
@@ -94,12 +96,6 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         set => Set(ref _branchLength, value, ParameterRanges.MinBranchLength, ParameterRanges.MaxBranchLength);
     }
 
-    public double BranchAngle
-    {
-        get => _branchAngle;
-        set => Set(ref _branchAngle, value, ParameterRanges.MinBranchAngle, ParameterRanges.MaxBranchAngle);
-    }
-
     public double BranchWidth
     {
         get => _branchWidth;
@@ -118,10 +114,17 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         set => Set(ref _childScale, value, ParameterRanges.MinChildScale, ParameterRanges.MaxChildScale);
     }
 
-    public double Crystals
+    public double CenterPlate
     {
-        get => _crystals;
-        set => Set(ref _crystals, value, ParameterRanges.MinCrystals, ParameterRanges.MaxCrystals);
+        get => _centerPlate;
+        set => Set(ref _centerPlate, value, ParameterRanges.MinCenterPlate, ParameterRanges.MaxCenterPlate);
+    }
+
+    /// <summary>Chance that a branch reaching the seam between two arms fuses with its mirror. Fused branches form rings and make the print stronger.</summary>
+    public double Lace
+    {
+        get => _lace;
+        set => Set(ref _lace, value, ParameterRanges.MinLace, ParameterRanges.MaxLace);
     }
 
     public double Variation
@@ -167,26 +170,28 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         BeginUpdate();
         Diameter = other.Diameter;
         Thickness = other.Thickness;
-        Symmetry = other.Symmetry;
+        MinFeature = other.MinFeature;
         HubSize = other.HubSize;
         ArmWidth = other.ArmWidth;
         ArmTaper = other.ArmTaper;
         Levels = other.Levels;
         BranchRows = other.BranchRows;
         BranchLength = other.BranchLength;
-        BranchAngle = other.BranchAngle;
         BranchWidth = other.BranchWidth;
         BranchTaper = other.BranchTaper;
         ChildScale = other.ChildScale;
-        Crystals = other.Crystals;
+        CenterPlate = other.CenterPlate;
+        Lace = other.Lace;
         Variation = other.Variation;
         Seed = other.Seed;
         EndUpdate();
     }
 
     /// <summary>
-    /// Picks a new pattern. Locked values are left alone. Diameter and thickness start locked.
-    /// Symmetry stays at 6 and branch angle stays at 60°.
+    /// Picks a new pattern. Locked values are left alone. Diameter, thickness, and smallest feature start locked.
+    /// The ranges were chosen by generating hundreds of flakes and keeping the ones that look like real
+    /// stellar dendrites: about a quarter to a third of the disk filled, three to six rows of branches,
+    /// and side branches that are long mid-arm. Six-fold symmetry and 60° branching are fixed.
     /// </summary>
     public void RandomizeShape(Random? random = null, RandomizeOptions? options = null)
     {
@@ -199,6 +204,8 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
             Diameter = Math.Round(Lerp(random, 40, 160), 1);
         if (!options.LockThickness)
             Thickness = Math.Round(Lerp(random, 1.5, 6), 2);
+        if (!options.LockMinFeature)
+            MinFeature = Math.Round(Lerp(random, 0.8, 1.6), 2);
         if (!options.LockHubSize)
             HubSize = Lerp(random, 0.07, 0.16);
         if (!options.LockArmWidth)
@@ -217,8 +224,10 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
             BranchTaper = Lerp(random, 0.05, 0.7);
         if (!options.LockChildScale)
             ChildScale = Lerp(random, 0.36, 0.6);
-        if (!options.LockCrystals)
-            Crystals = Lerp(random, 0.12, 0.9);
+        if (!options.LockCenterPlate)
+            CenterPlate = Lerp(random, 0.12, 0.9);
+        if (!options.LockLace)
+            Lace = random.NextDouble();
         if (!options.LockVariation)
             Variation = Lerp(random, 0.1, 0.55);
         EndUpdate();
@@ -229,18 +238,18 @@ public sealed class SnowflakeSettings : INotifyPropertyChanged
         BeginUpdate();
         Diameter = ParameterRanges.DefaultDiameter;
         Thickness = ParameterRanges.DefaultThickness;
-        Symmetry = ParameterRanges.DefaultSymmetry;
+        MinFeature = ParameterRanges.DefaultMinFeature;
         HubSize = ParameterRanges.DefaultHub;
         ArmWidth = ParameterRanges.DefaultArmWidth;
         ArmTaper = ParameterRanges.DefaultArmTaper;
         Levels = ParameterRanges.DefaultLevels;
         BranchRows = ParameterRanges.DefaultBranchRows;
         BranchLength = ParameterRanges.DefaultBranchLength;
-        BranchAngle = ParameterRanges.DefaultBranchAngle;
         BranchWidth = ParameterRanges.DefaultBranchWidth;
         BranchTaper = ParameterRanges.DefaultBranchTaper;
         ChildScale = ParameterRanges.DefaultChildScale;
-        Crystals = ParameterRanges.DefaultCrystals;
+        CenterPlate = ParameterRanges.DefaultCenterPlate;
+        Lace = ParameterRanges.DefaultLace;
         Variation = ParameterRanges.DefaultVariation;
         Seed = ParameterRanges.DefaultSeed;
         EndUpdate();

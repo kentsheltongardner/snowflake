@@ -17,6 +17,7 @@ public partial class MainWindow : Window
 
     /// <summary>The outline on screen and a copy of the settings it was built from. Export extrudes this.</summary>
     private (SnowflakeSettings Settings, Outline Outline)? _shown;
+    private string _designFolder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     private bool _seedEditing;
     private bool _exporting;
 
@@ -70,12 +71,14 @@ public partial class MainWindow : Window
         BranchWidthField.IsValueEnabled = branches;
         BranchTaperField.IsValueEnabled = branches;
         ChildScaleField.IsValueEnabled = branches && _settings.LevelCount >= 2;
+        LaceField.IsValueEnabled = branches;
     }
 
     private string DescribeFeature(double millimeters)
     {
         string size = millimeters.ToString("0.00", CultureInfo.InvariantCulture);
-        string text = $"Narrowest stem is about {size} mm.";
+        string gap = _settings.MinFeature.ToString("0.00", CultureInfo.InvariantCulture);
+        string text = $"Narrowest bar is about {size} mm; gaps are at least {gap} mm.";
         if (millimeters < 0.45)
             text += " A 0.4 mm nozzle will likely skip it.";
         else if (millimeters < 0.8)
@@ -99,6 +102,7 @@ public partial class MainWindow : Window
     {
         LockDiameter = DiameterField.IsLocked,
         LockThickness = ThicknessField.IsLocked,
+        LockMinFeature = MinFeatureField.IsLocked,
         LockHubSize = HubField.IsLocked,
         LockArmWidth = ArmWidthField.IsLocked,
         LockArmTaper = ArmTaperField.IsLocked,
@@ -108,7 +112,8 @@ public partial class MainWindow : Window
         LockBranchWidth = BranchWidthField.IsLocked,
         LockBranchTaper = BranchTaperField.IsLocked,
         LockChildScale = ChildScaleField.IsLocked,
-        LockCrystals = CrystalsField.IsLocked,
+        LockCenterPlate = CenterPlateField.IsLocked,
+        LockLace = LaceField.IsLocked,
         LockVariation = VariationField.IsLocked,
         LockSeed = SeedLock.IsChecked == true,
     };
@@ -119,6 +124,7 @@ public partial class MainWindow : Window
         [
             options.LockDiameter,
             options.LockThickness,
+            options.LockMinFeature,
             options.LockHubSize,
             options.LockArmWidth,
             options.LockArmTaper,
@@ -128,7 +134,8 @@ public partial class MainWindow : Window
             options.LockBranchWidth,
             options.LockBranchTaper,
             options.LockChildScale,
-            options.LockCrystals,
+            options.LockCenterPlate,
+            options.LockLace,
             options.LockVariation,
             options.LockSeed,
         ];
@@ -215,12 +222,82 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnSaveDesign(object sender, RoutedEventArgs e)
+    {
+        // A seed typed but not yet committed with Enter should still be saved.
+        if (_seedEditing)
+            CommitSeed();
+
+        var dialog = new SaveFileDialog
+        {
+            Filter = SnowflakeFile.DialogFilter,
+            DefaultExt = SnowflakeFile.Extension,
+            AddExtension = true,
+            OverwritePrompt = true,
+            Title = "Save snowflake design",
+            FileName = FormattableString.Invariant($"snowflake_seed{_settings.Seed}{SnowflakeFile.Extension}"),
+            InitialDirectory = _designFolder,
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            SnowflakeFile.Save(dialog.FileName, _settings);
+            _designFolder = Path.GetDirectoryName(dialog.FileName) ?? _designFolder;
+            StatusText.Text = $"Saved the design to {Path.GetFileName(dialog.FileName)}.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Save design", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void OnLoadDesign(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = SnowflakeFile.DialogFilter,
+            DefaultExt = SnowflakeFile.Extension,
+            Title = "Load snowflake design",
+            InitialDirectory = _designFolder,
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var loaded = SnowflakeFile.Load(dialog.FileName);
+            _seedEditing = false;
+            _settings.CopyFrom(loaded);
+            SyncSeedBox();
+            _designFolder = Path.GetDirectoryName(dialog.FileName) ?? _designFolder;
+            StatusText.Text = $"Loaded {Path.GetFileName(dialog.FileName)}. Locks were left as they are.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Load design", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers != ModifierKeys.Control)
             return;
 
-        if (e.Key == Key.E)
+        if (e.Key == Key.S)
+        {
+            OnSaveDesign(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.O)
+        {
+            OnLoadDesign(this, e);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.E)
         {
             OnExport(this, e);
             e.Handled = true;

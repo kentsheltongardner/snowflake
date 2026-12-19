@@ -1,122 +1,207 @@
 namespace Snowflake.Geometry;
 
 /// <summary>
-/// Builds a snowflake as filled polygons inside the unit circle.
-/// One arm is generated, mirrored across its spine, then copied by rotation so the
-/// six-fold symmetry is exact. Branches are chains of elongated hexagonal bars. Each bar has
-/// its own length and width, and the next branch grows from the joint between bars.
-/// The result is scaled so the farthest vertex lies on the circle, which becomes the
-/// major diameter at export.
+/// Builds a snowflake as filled polygons inside the unit circle, with an arm tip on the circle.
 /// </summary>
+/// <remarks>
+/// <para>
+/// The design follows how stellar dendrite snow crystals grow. Six arms leave a hexagonal hub.
+/// Side branches leave each arm at 60°, so they run parallel to the neighboring arm, and they are
+/// longest near the middle of the arm. Twigs leave the branches at 60° in turn.
+/// </para>
+/// <para>
+/// Only one twelfth is grown: the wedge between an arm and the seam halfway to the next arm
+/// (see <see cref="SectorGrower"/>). Every piece keeps a clear gap from everything else, or meets its
+/// mirror image exactly at the seam. That wedge is then mirrored across the arm and copied around
+/// the center, so the flake has exact six-fold, mirror-symmetric structure and no crossing lines.
+/// </para>
+/// <para>
+/// Widths and gaps never drop below the settings' smallest printable feature at the export size.
+/// </para>
+/// </remarks>
 public static class SnowflakeBuilder
 {
     private const int Fold = 6;
-    private const double BranchAngle = Math.PI / 3.0;
-    private const double ChildWidthFactor = 0.85;
+    private const double BranchTurn = Math.PI / 3.0;
+    private const double ArmAngle = Math.PI / 2.0;
+    private const double ChildWidthFactor = 0.8;
 
-    public static List<Polygon> Build(SnowflakeSettings settings)
-    {
-        ArgumentNullException.ThrowIfNull(settings);
+    /// <summary>Gap between neighboring bars as a fraction of the wider bar's width.</summary>
+    private const double GapRatio = 0.7;
 
-        var random = new SplitMix64(settings.Seed);
-        var arm = new List<Polygon>();
-        AddArm(arm, settings, Math.PI / 2.0, random);
+    public static List<Polygon> Build(SnowflakeSettings settings) => Lay(settings).Polygons;
 
-        var polygons = new List<Polygon>(arm.Count * Fold + 2);
-        double step = Math.PI * 2.0 / Fold;
-        for (int sector = 0; sector < Fold; sector++)
-        {
-            foreach (var polygon in arm)
-                polygons.Add(sector == 0 ? polygon : polygon.Rotated(sector * step));
-        }
-
-        polygons.Add(Polygon.Regular(new Vec2(0, 0), settings.HubSize, Fold, Math.PI / 2.0));
-        if (settings.Crystals > 0.02)
-        {
-            double radius = settings.HubSize * (0.85 + 0.9 * settings.Crystals);
-            // The plate used to sit 30° off the arms, so a flat faced each branch.
-            // Indexing it by that 30° puts a point on every branch centerline.
-            polygons.Add(Polygon.Regular(new Vec2(0, 0), radius, Fold, Math.PI / 6.0));
-        }
-
-        Normalize(polygons);
-        polygons.RemoveAll(polygon => polygon.Points.Length < 3 || Math.Abs(polygon.SignedArea()) < 1e-10);
-        return polygons;
-    }
-
-    /// <summary>
-    /// Approximate width of the narrowest stem, in millimeters. Each bar keeps a
-    /// constant width, so this is the narrowest bar a nozzle has to deposit.
-    /// </summary>
+    /// <summary>Width of the narrowest bar in millimeters at the export diameter.</summary>
     public static double ApproximateThinnestFeatureMm(SnowflakeSettings settings)
+        => Lay(settings).NarrowestBar * (settings.Diameter * 0.5);
+
+    private static (List<Polygon> Polygons, double NarrowestBar) Lay(SnowflakeSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        double thinnest = Narrowest(settings.ArmWidth, settings.ArmTaper);
+        double radiusMm = settings.Diameter * 0.5;
+        double minFeature = settings.MinFeature / radiusMm;
+        var grower = new SectorGrower(minWidth: minFeature, minGap: minFeature, gapRatio: GapRatio);
+        var random = new SplitMix64(settings.Seed);
+        // Which branches fuse at the seam comes from its own stream, so Lace does not reshuffle lengths
+        // and widths. With no variation it ignores the seed, like everything else.
+        var lace = new SplitMix64(settings.Variation > 0 ? settings.Seed ^ 0x5A17 : 0x5A17);
 
-        if (settings.BranchRowCount > 0)
-        {
-            double branch = Narrowest(settings.BranchWidth, settings.BranchTaper);
-            thinnest = Math.Min(thinnest, branch);
-            if (settings.LevelCount >= 2)
-                thinnest = Math.Min(thinnest, Narrowest(settings.BranchWidth * ChildWidthFactor, settings.BranchTaper));
-            if (settings.LevelCount >= 3)
-            {
-                double grandchild = settings.BranchWidth * ChildWidthFactor * ChildWidthFactor;
-                thinnest = Math.Min(thinnest, Narrowest(grandchild, settings.BranchTaper));
-            }
-        }
-
-        return thinnest * (settings.Diameter * 0.5);
+        AddHub(grower, settings);
+        var arm = AddArm(grower, settings, random);
+        GrowBranches(grower, settings, random, lace, arm);
+        return (Assemble(grower), grower.NarrowestBar);
     }
 
-    private static void AddArm(List<Polygon> polygons, SnowflakeSettings settings, double angle, SplitMix64 random)
+    private static void AddHub(SectorGrower grower, SnowflakeSettings settings)
     {
-        var axis = Vec2.FromAngle(angle);
-        double inner = settings.HubSize * 0.42;
-        double span = 1.0 - inner;
+        var center = new Vec2(0, 0);
+        grower.AddAxisPlate(center, settings.HubSize, ArmAngle, settings.ArmWidth);
+        if (settings.CenterPlate > 0.02)
+        {
+            // Turned 30° from the hub so one of its points lies on each arm.
+            double radius = settings.HubSize * (0.85 + 0.9 * settings.CenterPlate);
+            grower.AddAxisPlate(center, radius, Math.PI / 6.0, settings.ArmWidth);
+        }
+    }
+
+    /// <summary>The arm along +Y, in segments of their own length and width. Returns each joint and the ids that meet there.</summary>
+    private static List<(Vec2 Point, double Along, int[] Ids)> AddArm(SectorGrower grower, SnowflakeSettings settings, SplitMix64 random)
+    {
+        var axis = Vec2.FromAngle(ArmAngle);
         int rows = settings.BranchRowCount;
         int segmentCount = Math.Max(3, rows + 1);
-        double[] weights = ArmWeights(segmentCount);
-        double[] lengths = IndependentShares(weights, span, settings.Variation, random, refit: true);
-        double[] widths = new double[segmentCount];
+
+        var widths = new double[segmentCount];
         for (int i = 0; i < segmentCount; i++)
         {
             double t = (i + 0.5) / segmentCount;
             double nominal = Math.Max(settings.ArmWidth * (1.0 - settings.ArmTaper * 0.4 * t), settings.ArmWidth * 0.7);
-            widths[i] = IndependentWidth(nominal, settings.Variation, random);
+            // The arm is the flake's backbone; it tapers smoothly and only wavers a little.
+            widths[i] = grower.ClampWidth(JitteredWidth(nominal, settings.Variation * 0.4, random));
+            if (i > 0)
+                widths[i] = Math.Min(widths[i], widths[i - 1]); // tips are never wider than what feeds them
         }
 
+        // The pointed tip of the last segment lands exactly on the unit circle.
+        double inner = settings.HubSize * 0.42;
+        double span = 1.0 - Bar.CapReach * widths[^1] - inner;
+        double[] lengths = JitteredShares(ArmWeights(segmentCount), span, settings.Variation, random, refit: true);
+
+        var ids = new int[segmentCount];
         var cursor = axis * inner;
-        double covered = 0;
+        var ends = new Vec2[segmentCount];
         for (int i = 0; i < segmentCount; i++)
         {
             var end = cursor + axis * lengths[i];
-            AddBar(polygons, i == 0 ? cursor : cursor - axis * JointOverlap(lengths[i], widths[i]), end, widths[i]);
-
-            if (settings.Crystals > 0.001)
-            {
-                var mid = cursor + axis * (lengths[i] * 0.5);
-                double size = widths[i] * (0.55 + settings.Crystals);
-                polygons.Add(Polygon.Regular(mid, size, Fold, angle));
-            }
-
-            covered += lengths[i];
-            bool node = i < rows;
-            if (node)
-            {
-                double along = covered / span;
-                var chain = BuildChain(settings, random, depth: 0, along, parentLength: 0, parentNominalWidth: settings.BranchWidth);
-                Place(polygons, chain, end, angle + BranchAngle);
-                Place(polygons, chain, end, angle - BranchAngle);
-            }
-
+            ids[i] = grower.AddAxisBar(new Bar(cursor, end, widths[i]));
+            ends[i] = end;
             cursor = end;
         }
+
+        var joints = new List<(Vec2, double, int[])>();
+        double covered = 0;
+        for (int i = 0; i < rows && i + 1 < segmentCount; i++)
+        {
+            covered += lengths[i];
+            joints.Add((ends[i], covered / span, [ids[i], ids[i + 1]]));
+        }
+
+        return joints;
+    }
+
+    /// <summary>
+    /// Grows a branch from every arm joint, then twigs from the branches, then twigs of twigs.
+    /// Bigger pieces claim their room first, so small ones fit around them.
+    /// </summary>
+    private static void GrowBranches(
+        SectorGrower grower,
+        SnowflakeSettings settings,
+        SplitMix64 random,
+        SplitMix64 lace,
+        List<(Vec2 Point, double Along, int[] Ids)> joints)
+    {
+        var pending = new List<Sprout>();
+        foreach (var (point, along, ids) in joints)
+        {
+            var chain = BuildChain(settings, random, lace, depth: 0, along, parentLength: 0, parentNominalWidth: settings.BranchWidth);
+            pending.Add(new Sprout(chain, point, ArmAngle + BranchTurn, [.. ids]));
+        }
+
+        while (pending.Count > 0)
+        {
+            var next = new List<Sprout>();
+            foreach (var sprout in pending)
+                GrowChain(grower, sprout, next);
+            pending = next;
+        }
+    }
+
+    /// <summary>Places one chain of bars end to end, and queues the twigs that leave its joints.</summary>
+    private static void GrowChain(SectorGrower grower, Sprout sprout, List<Sprout> twigs)
+    {
+        var chain = sprout.Chain;
+        var direction = Vec2.FromAngle(sprout.Angle);
+        var cursor = sprout.Origin;
+        IReadOnlyCollection<int> ignore = sprout.Ignore;
+        List<int>? openJoint = null;
+        for (int i = 0; i < chain.Lengths.Length; i++)
+        {
+            double width = chain.Widths[i];
+            double minLength = i == 0 ? width * 1.5 : width;
+            var placed = grower.Grow(cursor, direction, chain.Lengths[i], width, minLength, ignore, chain.JoinsSeam);
+            if (placed is not var (bar, id, truncated))
+                return;
+
+            // Everything that leaves a joint shares it: the continuing segment and the sibling twig.
+            openJoint?.Add(id);
+            if (i == 0)
+                sprout.Ignore.Add(id);
+            cursor = bar.End;
+            if (truncated)
+                return;
+
+            ignore = [id];
+            if (chain.Sprout != null && i < chain.SproutNodes)
+            {
+                openJoint = [id];
+                twigs.Add(new Sprout(chain.Sprout, cursor, sprout.Angle + BranchTurn, openJoint));
+                twigs.Add(new Sprout(chain.Sprout, cursor, sprout.Angle - BranchTurn, openJoint));
+            }
+            else
+            {
+                openJoint = null;
+            }
+        }
+    }
+
+    private static List<Polygon> Assemble(SectorGrower grower)
+    {
+        var wedge = new List<Polygon>(grower.Plates);
+        foreach (var bar in grower.AxisBars)
+            wedge.Add(bar.ToPolygon());
+        foreach (var bar in grower.SideBars)
+        {
+            wedge.Add(bar.ToPolygon());
+            var mirrored = new Bar(SectorGrower.MirrorAcrossArm(bar.Start), SectorGrower.MirrorAcrossArm(bar.End), bar.Width);
+            wedge.Add(mirrored.ToPolygon());
+        }
+
+        var polygons = new List<Polygon>(wedge.Count * Fold);
+        double step = Math.PI * 2.0 / Fold;
+        for (int sector = 0; sector < Fold; sector++)
+        {
+            foreach (var polygon in wedge)
+                polygons.Add(sector == 0 ? polygon : polygon.Rotated(sector * step));
+        }
+
+        polygons.RemoveAll(polygon => polygon.Points.Length < 3 || Math.Abs(polygon.SignedArea()) < 1e-12);
+        return polygons;
     }
 
     private static Chain BuildChain(
         SnowflakeSettings settings,
         SplitMix64 random,
+        SplitMix64 lace,
         int depth,
         double along,
         double parentLength,
@@ -136,16 +221,20 @@ public static class SnowflakeBuilder
         for (int i = 0; i < count; i++)
             weights[i] = i == count - 1 ? 0.68 : 1.0;
 
-        double[] lengths = IndependentShares(weights, total, settings.Variation, random, refit: false);
+        double[] lengths = JitteredShares(weights, total, settings.Variation, random, refit: false);
         double nominalWidth = depth == 0 ? settings.BranchWidth : parentNominalWidth * ChildWidthFactor;
         var widths = new double[count];
         for (int i = 0; i < count; i++)
         {
             double t = (i + 0.5) / count;
-            double tapered = nominalWidth * (1.0 - settings.BranchTaper * 0.4 * t);
-            tapered = Math.Max(tapered, nominalWidth * 0.7);
-            widths[i] = IndependentWidth(tapered, settings.Variation, random);
+            double tapered = Math.Max(nominalWidth * (1.0 - settings.BranchTaper * 0.4 * t), nominalWidth * 0.7);
+            widths[i] = JitteredWidth(tapered, settings.Variation * 0.6, random);
+            if (i > 0)
+                widths[i] = Math.Min(widths[i], widths[i - 1]);
         }
+
+        // Lace is the chance that a branch reaching the seam fuses with its mirror instead of stopping short.
+        bool joinsSeam = (lace.NextSigned() + 1) * 0.5 < settings.Lace;
 
         Chain? sprout = null;
         if (nodes > 0)
@@ -153,56 +242,11 @@ public static class SnowflakeBuilder
             double sproutParentLength = 0;
             foreach (double length in lengths)
                 sproutParentLength += length;
-            sprout = BuildChain(settings, random, depth + 1, 0.55, sproutParentLength, nominalWidth);
+            sprout = BuildChain(settings, random, lace, depth + 1, 0.55, sproutParentLength, nominalWidth);
         }
 
-        return new Chain(lengths, widths, sprout, nodes);
+        return new Chain(lengths, widths, sprout, nodes, joinsSeam);
     }
-
-    private static void Place(List<Polygon> polygons, Chain chain, Vec2 origin, double angle)
-    {
-        var direction = Vec2.FromAngle(angle);
-        var cursor = origin;
-        for (int i = 0; i < chain.Lengths.Length; i++)
-        {
-            double room = FitLength(cursor, direction, chain.Widths[i], chain.Lengths[i]);
-            if (room < 0.012)
-                return;
-
-            var end = cursor + direction * room;
-            var start = i == 0 ? cursor : cursor - direction * JointOverlap(room, chain.Widths[i]);
-            AddBar(polygons, start, end, chain.Widths[i]);
-            cursor = end;
-
-            if (chain.Sprout != null && i < chain.SproutNodes)
-            {
-                Place(polygons, chain.Sprout, cursor, angle + BranchAngle);
-                Place(polygons, chain.Sprout, cursor, angle - BranchAngle);
-            }
-        }
-    }
-
-    /// <summary>Elongated hexagonal bar. Width is constant from the joint to the next joint.</summary>
-    private static void AddBar(List<Polygon> polygons, Vec2 start, Vec2 end, double width)
-    {
-        if ((end - start).Length < 0.008 || width < 0.003)
-            return;
-
-        var direction = (end - start).Normalized();
-        var left = direction.Perpendicular;
-        double half = width * 0.5;
-        polygons.Add(new Polygon(
-        [
-            start + left * half - direction * Math.Sqrt(3) / 3 * half,
-            start - direction * Math.Sqrt(3) / 3 * width,
-            start - left * half - direction * Math.Sqrt(3) / 3 * half,
-            end - left * half + direction * Math.Sqrt(3) / 3 * half,
-            end + direction * Math.Sqrt(3) / 3 * width,
-            end + left * half + direction * Math.Sqrt(3) / 3 * half,
-        ]));
-    }
-
-    private static double JointOverlap(double length, double width) => Math.Min(length * 0.18, width * 0.45);
 
     private static double[] ArmWeights(int count)
     {
@@ -220,10 +264,10 @@ public static class SnowflakeBuilder
     }
 
     /// <summary>
-    /// Each share is jittered on its own. <paramref name="refit"/> is only for the main arm,
-    /// so its tip still lands on the circle; side bars keep the jittered lengths.
+    /// Splits <paramref name="total"/> by <paramref name="weights"/>, jittering each share on its own.
+    /// <paramref name="refit"/> rescales the result back to the total, so the arm tip stays on the circle.
     /// </summary>
-    private static double[] IndependentShares(double[] weights, double total, double variation, SplitMix64 random, bool refit)
+    private static double[] JitteredShares(double[] weights, double total, double variation, SplitMix64 random, bool refit)
     {
         double weightSum = 0;
         foreach (double weight in weights)
@@ -249,16 +293,10 @@ public static class SnowflakeBuilder
         return lengths;
     }
 
-    private static double IndependentWidth(double nominal, double variation, SplitMix64 random)
+    private static double JitteredWidth(double nominal, double variation, SplitMix64 random)
     {
         double factor = 1 + random.NextSigned() * variation * 0.85;
         return Math.Max(0.004, nominal * Math.Clamp(factor, 0.7, 1.55));
-    }
-
-    private static double Narrowest(double nominal, double taper)
-    {
-        double tapered = Math.Max(nominal * (1.0 - taper * 0.4), nominal * 0.7);
-        return tapered * 0.7;
     }
 
     /// <summary>Longest side branches near the middle of the arm, shorter toward the hub and the tip.</summary>
@@ -268,48 +306,10 @@ public static class SnowflakeBuilder
         return Math.Clamp(dome, 0.45, 1);
     }
 
-    private static double FitLength(Vec2 start, Vec2 direction, double width, double maxLength)
-    {
-        if (maxLength <= 0 || start.Length > 1)
-            return 0;
+    /// <summary>A twig, branch, or twig of a twig waiting to be grown from a joint.</summary>
+    private sealed record Sprout(Chain Chain, Vec2 Origin, double Angle, List<int> Ignore);
 
-        var left = direction.Perpendicular;
-        double half = width * 0.5;
-        double lo = 0;
-        double hi = maxLength;
-        for (int i = 0; i < 18; i++)
-        {
-            double mid = (lo + hi) * 0.5;
-            var end = start + direction * mid;
-            bool inside = (end + left * half).LengthSquared <= 1 && (end - left * half).LengthSquared <= 1;
-            if (inside)
-                lo = mid;
-            else
-                hi = mid;
-        }
-
-        return lo;
-    }
-
-    private static void Normalize(List<Polygon> polygons)
-    {
-        double maxSquared = 0;
-        foreach (var polygon in polygons)
-        {
-            foreach (var point in polygon.Points)
-                maxSquared = Math.Max(maxSquared, point.LengthSquared);
-        }
-
-        double maxRadius = Math.Sqrt(maxSquared);
-        if (maxRadius < 1e-8 || Math.Abs(maxRadius - 1) < 1e-9)
-            return;
-
-        double scale = 1.0 / maxRadius;
-        for (int i = 0; i < polygons.Count; i++)
-            polygons[i] = polygons[i].Scaled(scale);
-    }
-
-    private sealed class Chain(double[] lengths, double[] widths, Chain? sprout, int sproutNodes)
+    private sealed class Chain(double[] lengths, double[] widths, Chain? sprout, int sproutNodes, bool joinsSeam)
     {
         public double[] Lengths { get; } = lengths;
 
@@ -318,6 +318,9 @@ public static class SnowflakeBuilder
         public Chain? Sprout { get; } = sprout;
 
         public int SproutNodes { get; } = sproutNodes;
+
+        /// <summary>Whether this chain may grow to the seam and fuse with its mirror image.</summary>
+        public bool JoinsSeam { get; } = joinsSeam;
     }
 
     /// <summary>Fixed splitmix64 stream so a seed rebuilds the same flake across machines.</summary>
