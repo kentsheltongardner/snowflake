@@ -3,7 +3,7 @@ namespace Snowflake.Geometry;
 /// <summary>
 /// Builds a snowflake as filled polygons inside the unit circle.
 /// One arm is generated, mirrored across its spine, then copied by rotation so the
-/// six-fold symmetry is exact. Branches are chains of square-ended bars. Each bar has
+/// six-fold symmetry is exact. Branches are chains of elongated hexagonal bars. Each bar has
 /// its own length and width, and the next branch grows from the joint between bars.
 /// The result is scaled so the farthest vertex lies on the circle, which becomes the
 /// major diameter at export.
@@ -36,7 +36,7 @@ public static class SnowflakeBuilder
             double radius = settings.HubSize * (0.85 + 0.9 * settings.Crystals);
             // The plate used to sit 30° off the arms, so a flat faced each branch.
             // Indexing it by that 30° puts a point on every branch centerline.
-            polygons.Add(Polygon.Regular(new Vec2(0, 0), radius, Fold, Math.PI / 2.0));
+            polygons.Add(Polygon.Regular(new Vec2(0, 0), radius, Fold, Math.PI / 6.0));
         }
 
         Normalize(polygons);
@@ -97,7 +97,7 @@ public static class SnowflakeBuilder
             {
                 var mid = cursor + axis * (lengths[i] * 0.5);
                 double size = widths[i] * (0.55 + settings.Crystals);
-                polygons.Add(Polygon.Regular(mid, size, Fold, angle + Math.PI / 6.0));
+                polygons.Add(Polygon.Regular(mid, size, Fold, angle));
             }
 
             covered += lengths[i];
@@ -182,7 +182,7 @@ public static class SnowflakeBuilder
         }
     }
 
-    /// <summary>Square-ended bar. Width is constant from the joint to the next joint.</summary>
+    /// <summary>Elongated hexagonal bar. Width is constant from the joint to the next joint.</summary>
     private static void AddBar(List<Polygon> polygons, Vec2 start, Vec2 end, double width)
     {
         if ((end - start).Length < 0.008 || width < 0.003)
@@ -193,10 +193,12 @@ public static class SnowflakeBuilder
         double half = width * 0.5;
         polygons.Add(new Polygon(
         [
-            start + left * half,
-            start - left * half,
-            end - left * half,
-            end + left * half,
+            start + left * half - direction * Math.Sqrt(3) / 3 * half,
+            start - direction * Math.Sqrt(3) / 3 * width,
+            start - left * half - direction * Math.Sqrt(3) / 3 * half,
+            end - left * half + direction * Math.Sqrt(3) / 3 * half,
+            end + direction * Math.Sqrt(3) / 3 * width,
+            end + left * half + direction * Math.Sqrt(3) / 3 * half,
         ]));
     }
 

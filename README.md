@@ -75,7 +75,7 @@ If the window is short, the control list scrolls. Export stays pinned at the bot
 | Variation | How far the seed may nudge each segment's length and width on its own. 0 makes every arm a clean copy and ignores the seed. |
 | Seed | The random stream for that nudge. The same seed and the same slider values rebuild the same flake. |
 
-The line under the buttons estimates the narrowest bar in millimeters. Each bar is a square-ended rectangle, and a branch is several of those bars joined end to end. Twigs leave from the joints, at 60°. Under about 0.6 mm, a 0.4 mm nozzle will struggle. Thickness under 0.8 mm is easy to snap.
+The line under the buttons estimates the narrowest bar in millimeters. Each bar is an elongated hexagonal bar, and a branch is several of those bars joined end to end. Twigs leave from the joints, at 60°. Under about 0.6 mm, a 0.4 mm nozzle will struggle. Thickness under 0.8 mm is easy to snap.
 
 There are always six arms. Branch angle is always 60°. Neither one is a slider.
 

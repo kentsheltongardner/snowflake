@@ -30,11 +30,13 @@ public readonly struct Vec2
 
     public static Vec2 FromAngle(double radians) => new(Math.Cos(radians), Math.Sin(radians));
 
-    public static Vec2 operator +(Vec2 a, Vec2 b) => new(a.X + b.X, a.Y + b.Y);
+    public static Vec2 operator + (Vec2 a, Vec2 b) => new(a.X + b.X, a.Y + b.Y);
 
-    public static Vec2 operator -(Vec2 a, Vec2 b) => new(a.X - b.X, a.Y - b.Y);
+    public static Vec2 operator - (Vec2 a, Vec2 b) => new(a.X - b.X, a.Y - b.Y);
 
-    public static Vec2 operator *(Vec2 vector, double scale) => new(vector.X * scale, vector.Y * scale);
+    public static Vec2 operator * (Vec2 vector, double scale) => new(vector.X * scale, vector.Y * scale);
 
-    public static Vec2 operator *(double scale, Vec2 vector) => vector * scale;
+    public static Vec2 operator * (double scale, Vec2 vector) => vector * scale;
+
+    public static Vec2 operator / (Vec2 vector, double scale) => new(vector.X / scale, vector.Y / scale);
 }
